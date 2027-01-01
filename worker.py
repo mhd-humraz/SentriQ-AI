@@ -1,4 +1,4 @@
-"""Independent worker for preflight checks. No video leaves the browser."""
+"""Database preflight and optional scheduled retention cleanup."""
 
 import os
 from celery import Celery
@@ -25,3 +25,17 @@ def preflight():
             return {"migration": version, "postgis": geo}
     finally:
         engine.dispose()
+
+
+@queue.task
+def cleanup():
+    from media import purge
+
+    engine = create_engine(os.getenv("DATABASE_URL", "sqlite:///command.sqlite"))
+    try:
+        purge(engine)
+    finally:
+        engine.dispose()
+
+
+queue.conf.beat_schedule = {"cleanup": {"task": cleanup.name, "schedule": 900}}

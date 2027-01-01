@@ -17,12 +17,21 @@ import {
 } from "lucide-react";
 import { setup } from "./preview";
 import "./style.css";
+import { Library } from "./library";
 
 type Station = { id: number; event: string; zone: string; camera: string };
 type Member = { name: string; role: string };
 type Workspace = {
   user: Member & { org: string };
   stations: Station[];
+  zones: {
+    id: number;
+    event: string;
+    zone: string;
+    lat: number | null;
+    lon: number | null;
+    radius: number | null;
+  }[];
   members: Member[];
 };
 
@@ -36,6 +45,7 @@ function Monitor() {
         </b>
         <small id="state">IDLE</small>
       </div>
+      <div id="source-name" />
       <div className="screen">
         <div id="empty">
           <div className="lens">
@@ -45,6 +55,7 @@ function Monitor() {
         </div>
         <video hidden controls muted playsInline />
       </div>
+      <div id="metrics" />
       <div className="tools">
         <button className="primary" id="start">
           <Video /> Connect camera
@@ -66,7 +77,8 @@ function Monitor() {
       </p>
       <p id="message" role="status" />
       <p>
-        <LockKeyhole /> Local preview only · AI analysis unavailable
+        <LockKeyhole /> Local files stay private unless uploaded · AI
+        unavailable
       </p>
     </article>
   );
@@ -193,20 +205,20 @@ function App() {
             <small>
               {data.user.org} / {data.user.name} · {data.user.role}
             </small>
-            <h1>Video operations</h1>
+            <h1 id="monitor">Video operations</h1>
+            <nav>
+              <a href="#monitor">Monitor</a>
+              <a href="#library">Footage & feeds</a>
+              <a href="#areas">Event zones</a>
+            </nav>
             <section className="stats">
               {[
                 [
                   "Events",
-                  new Set(data.stations.map((s) => s.event)).size,
+                  new Set(data.zones.map((s) => s.event)).size,
                   CalendarDays,
                 ],
-                [
-                  "Zones",
-                  new Set(data.stations.map((s) => s.event + " / " + s.zone))
-                    .size,
-                  MapPin,
-                ],
+                ["Zones", data.zones.length, MapPin],
                 ["Stations", data.stations.length, Camera],
               ].map(([label, count, Icon]: any) => (
                 <div key={label}>
@@ -275,6 +287,89 @@ function App() {
                 </p>
               </aside>
             </div>
+            <Library write={writable} />
+            <article className="shelf" id="areas">
+              <b>
+                <MapPin /> Event zones
+              </b>
+              <p>
+                Define a circular boundary using decimal coordinates. Save the
+                same event and zone names to update a boundary.
+              </p>
+              {writable && (
+                <form
+                  id="area"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    request("zones", "PUT", new FormData(e.currentTarget));
+                  }}
+                >
+                  {["event", "zone", "lat", "lon", "radius"].map((k, i) => (
+                    <label key={k}>
+                      {
+                        [
+                          "Event",
+                          "Zone",
+                          "Latitude",
+                          "Longitude",
+                          "Radius (m)",
+                        ][i]
+                      }
+                      <input
+                        required
+                        name={k}
+                        type={i < 2 ? "text" : "number"}
+                        maxLength={80}
+                        min={[, , -90, -180, 0.01][i]}
+                        max={[, , 90, 180, 50000][i]}
+                        step="any"
+                      />
+                    </label>
+                  ))}
+                  <button className="primary">Save zone</button>
+                </form>
+              )}
+              {data.zones.map((z) => (
+                <div className="item" key={z.id}>
+                  <b>
+                    {z.event} / {z.zone}
+                  </b>
+                  <span>
+                    {z.lat === null
+                      ? "Boundary pending"
+                      : z.lat + ", " + z.lon + " · " + z.radius + " m"}
+                  </span>
+                  {writable && (
+                    <>
+                      <button
+                        onClick={() => {
+                          const form =
+                            document.querySelector<HTMLFormElement>("#area")!;
+                          Object.entries(z).forEach(([k, v]) => {
+                            const input = form.elements.namedItem(
+                              k,
+                            ) as HTMLInputElement;
+                            if (input) input.value = String(v ?? "");
+                          });
+                          form.scrollIntoView({ block: "center" });
+                        }}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        title="Remove unassigned zone"
+                        onClick={() =>
+                          confirm("Delete unassigned zone?") &&
+                          request("zones/" + z.id, "DELETE")
+                        }
+                      >
+                        <Trash2 />
+                      </button>
+                    </>
+                  )}
+                </div>
+              ))}
+            </article>
             {data.members.length > 0 && (
               <article className="members">
                 <b>Workspace access</b>

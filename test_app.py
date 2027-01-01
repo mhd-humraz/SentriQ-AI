@@ -104,4 +104,64 @@ class ConsoleTests(unittest.TestCase):
         import os
 
         with patch.dict(os.environ, DATABASE_URL=str(app.engine.url)):
-            self.assertEqual(preflight.run()["migration"], "001")
+            self.assertEqual(preflight.run()["migration"], "002")
+
+    def test_geography(self):
+        self.login("operator")
+        zone = dict(event="Festival", zone="Gate", lat=10, lon=76, radius=50)
+        self.assertEqual(self.client.put("/api/zones", json=zone).status_code, 200)
+        self.assertEqual(
+            self.client.put("/api/zones", json=dict(zone, lat=91)).status_code, 422
+        )
+        self.assertEqual(
+            self.client.get("/api/workspace").json()["zones"][0]["radius"], 50
+        )
+        self.assertEqual(self.client.delete("/api/zones/1").status_code, 200)
+
+    def test_media(self):
+        import media, subprocess
+        from unittest.mock import patch
+
+        self.login("operator")
+        with tempfile.TemporaryDirectory() as folder, patch.object(
+            media, "ROOT", Path(folder)
+        ):
+            movie = Path(folder) / "source.mp4"
+            subprocess.run(
+                [
+                    "ffmpeg",
+                    "-loglevel",
+                    "error",
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    "testsrc2=s=160x120:d=1",
+                    str(movie),
+                ],
+                check=True,
+            )
+
+            def send(content):
+                return self.client.post(
+                    "/api/media?title=Test",
+                    content=content,
+                    headers={"content-type": "application/octet-stream"},
+                )
+
+            self.assertEqual(send(b"invalid").status_code, 422)
+            with patch.object(media, "LIMIT", 1):
+                self.assertEqual(send(b"too large").status_code, 413)
+            key = send(movie.read_bytes()).json()["id"]
+            url = "/api/media/" + key
+            self.assertEqual(
+                self.client.get(url, headers={"Range": "bytes=0-127"}).status_code, 206
+            )
+            app.create_user("peer", "example-only-pass", "operator", "Different")
+            self.client.post(
+                "/api/login", json=dict(name="peer", password="example-only-pass")
+            )
+            self.assertEqual(self.client.get(url).status_code, 404)
+            self.assertEqual(self.client.delete(url).status_code, 404)
+            with patch.object(media, "TTL", -1):
+                self.client.get("/api/media")
+                self.assertFalse(media.path(key).exists())

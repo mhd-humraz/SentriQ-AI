@@ -5,7 +5,7 @@ with sync_playwright() as p:
         args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"]
     )
     t = b.new_page()
-    t.set_default_timeout(4000)
+    t.set_default_timeout(12000)
     errors = []
     t.on("pageerror", lambda error: errors.append(error))
     t.goto("http://127.0.0.1:8000")
@@ -14,9 +14,15 @@ with sync_playwright() as p:
     t.click("#login button")
     t.click("#new")
     for i in ["event", "zone", "camera"]:
-        t.fill("[name=" + i + "]", i)
+        t.fill("#station [name=" + i + "]", i)
     t.click("#station .primary")
     t.wait_for_selector("#list span")
+    t.fill("#area [name=event]", "event")
+    t.fill("#area [name=zone]", "zone")
+    for k, v in [("lat", "10"), ("lon", "76"), ("radius", "50")]:
+        t.fill("#area [name=" + k + "]", v)
+    t.click("#area button")
+    t.get_by_text("10, 76 · 50 m").wait_for()
     t.click("#start")
     t.wait_for_selector('#state:text-is("CAMERA")')
     print(t.inner_text("#state"), t.inner_text("#message"))
@@ -31,6 +37,20 @@ with sync_playwright() as p:
     t.wait_for_selector('#state:text-is("LOCAL FILE")')
     t.click("#stop")
     print("Clip download and playback passed")
+    t.once("dialog", lambda d: d.accept())
+    t.set_input_files("#upload-file", clip.value.path())
+    t.click("#library .item button:first-child")
+    t.wait_for_selector('#state:text-is("SHARED")')
+    t.click("#stop")
+    t.once("dialog", lambda d: d.accept())
+    t.click("[aria-label='Remove clip']")
+    t.wait_for_selector("#library .item", state="detached")
+    print("Shared library passed")
+    if t.locator(".feed").count():
+        t.click(".feed")
+        t.wait_for_selector('#state:text-is("NETWORK")', timeout=25000)
+        print("Network camera passed")
+        t.click("#stop")
     t.set_viewport_size(dict(width=375, height=812))
     assert t.evaluate("document.body.scrollWidth") <= 375
     t.click("#exit")

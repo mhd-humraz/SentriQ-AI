@@ -173,6 +173,16 @@ def logout(request: Request, response: Response):
 @app.get("/api/workspace")
 def workspace(user=Depends(identity)):
     with engine.connect() as db:
+        zones = (
+            db.execute(
+                text(
+                    "SELECT id,event,zone,lat,lon,radius FROM zones WHERE org=:org ORDER BY event,zone"
+                ),
+                user,
+            )
+            .mappings()
+            .all()
+        )
         stations = (
             db.execute(
                 text("SELECT * FROM stations WHERE org=:org ORDER BY id DESC"), user
@@ -192,6 +202,7 @@ def workspace(user=Depends(identity)):
         return dict(
             user=user,
             stations=list(map(dict, stations)),
+            zones=list(map(dict, zones)),
             members=list(map(dict, members)),
         )
 
@@ -248,6 +259,12 @@ def save(data: Station, station_id: int, user=Depends(operator)):
             ).scalar()
             if result is None:
                 raise HTTPException(404, "Station missing")
+            db.execute(
+                text(
+                    "INSERT INTO zones(org,event,zone) VALUES(:org,:event,:zone) ON CONFLICT DO NOTHING"
+                ),
+                dict(user, **data.model_dump()),
+            )
             audit(db, user, f"Saved station {result}")
             return dict(id=result)
     except IntegrityError:
@@ -264,6 +281,49 @@ def remove(station_id: int, user=Depends(operator)):
             raise HTTPException(404, "Station missing")
         audit(db, user, f"Removed station {station_id}")
 
+
+class Area(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    event: str = Field(min_length=1, max_length=80)
+    zone: str = Field(min_length=1, max_length=80)
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
+    radius: float = Field(gt=0, le=50000)
+
+
+@app.put("/api/zones")
+def put_zone(data: Area, user=Depends(operator)):
+    with engine.begin() as db:
+        db.execute(
+            text(
+                """INSERT INTO zones(org,event,zone,lat,lon,radius)
+  VALUES(:org,:event,:zone,:lat,:lon,:radius)
+  ON CONFLICT(org,event,zone) DO UPDATE SET lat=excluded.lat, lon=excluded.lon, radius=excluded.radius"""
+            ),
+            dict(user, **data.model_dump()),
+        )
+        audit(db, user, "Set zone boundary")
+
+
+@app.delete("/api/zones/{zone_id}")
+def drop_zone(zone_id: int, user=Depends(operator)):
+    with engine.begin() as db:
+        if not db.execute(
+            text(
+                """DELETE FROM zones WHERE org=:org AND id=:id AND NOT EXISTS
+   (SELECT 1 FROM stations s WHERE s.org=zones.org AND s.event=zones.event AND s.zone=zones.zone)"""
+            ),
+            dict(user, id=zone_id),
+        ).rowcount:
+            raise HTTPException(
+                409, "Remove assigned stations first or refresh the directory"
+            )
+        audit(db, user, "Removed zone")
+
+
+from media import attach
+
+attach(app, lambda: engine, identity, operator, audit)
 
 if Path("portal/dist/index.html").exists():
     app.mount("/", StaticFiles(directory="portal/dist", html=True))

@@ -4,7 +4,7 @@ Local research prototype for authorized campus video review. No AI detection or 
 
 ## Start on Windows
 
-Use Python 3.12 and Node 22.12+ from the repository root. Stop the old server and back up command.sqlite before upgrading. The migration keeps existing accounts and stations under Default and expires old sessions.
+Use Python 3.12, FFmpeg with libvpx on PATH and Node 22.12+ from the repository root. Stop the old server and back up command.sqlite before upgrading. The migration keeps existing accounts and stations under Default and expires old sessions.
 
 ```powershell
 py -3.12 -m venv .venv
@@ -21,7 +21,7 @@ Create the supervisor once with a unique username and password of 12+ characters
 
 ## Workspace
 
-Use the account command with a new organization to provision it. Usernames are unique across organizations. Admins manage roles within their organization. Changing roles invalidates the affected user's sessions. Operators and admins create, edit and delete stations. Each station groups event, zone and camera labels. Events and zones are derived from these labels, with no separate geometry or schedule editor. Viewers can browse and preview local footage.
+Use the account command with a new organization to provision it. Usernames are unique across organizations. Admins manage roles within their organization. Changing roles invalidates the affected user's sessions. Operators and admins create, edit and delete stations. Each station groups event, zone and camera labels. Use Event zones to create an event with its first circular zone or edit existing geographic boundaries. Unassigned zones can be removed. Viewers can browse and preview local footage.
 
 Connect a webcam and select DroidCam if exposed by its desktop client. Open video plays a browser-compatible file locally. Disconnect releases the stream. Labels do not bind devices. Use only authorized sources.
 
@@ -45,3 +45,17 @@ SESSION_KEY defaults to a random per-process signing key. Restarting ends sessio
 Run `python -m unittest`, `npm test --prefix portal` and the build above. CI additionally runs Playwright with a simulated camera, Redis and PostGIS. For optional AI runtime preparation install requirements-ai.txt in a separate environment and run `python preflight.py` to inspect Torch, CUDA and FFmpeg. GPU compatibility requires testing on the intended machine.
 
 See [requirements and validation plan](PLAN.md).
+
+## Network sources and shared clips
+
+In PowerShell configure only trusted administrator-controlled feeds before starting the API. Use short camera names without slashes. The following is an example address. Replace it with your authorized source. The organization name must match exactly.
+
+```powershell
+$env:CAMERAS_JSON='{"Default":{"Gate":"rtsp://192.0.2.10/stream"}}'
+```
+
+RTSP defaults to TCP. Set RTSP_TRANSPORT to udp for UDP cameras. Direct HTTP(S) video streams are also supported. Keep credentials outside Git and restrict network access to approved cameras. FFmpeg runs under the server account. Browser controls support playback and pause. Disconnect closes the source. A camera loss triggers up to three retries, where possible using the original device ID. Recording stops on a disconnect. Network recording depends on browser captureStream support. FPS and decode timing describe rendered frames, not end-to-end delay or AI performance.
+
+Operators can share authorized clips with their organization. The API accepts raw bytes up to 100 MiB, converts at most the first five minutes to silent WebM, and removes temporary originals. The two-minute conversion timeout may reject large or complex files. Keep MEDIA_ROOT (default recordings) private, outside any web root, on storage shared by API and worker. Access expires after 24 hours. Cleanup runs when the library opens and every 15 minutes if running a Celery worker plus `python -m celery -A worker:queue beat`. Stop playback before deleting a file on Windows. Downloaded copies must be managed separately.
+
+This is a trusted local pilot. Use an isolated media processor and storage quotas before accepting untrusted uploads. Do not use it for operational safety decisions.
