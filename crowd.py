@@ -115,10 +115,14 @@ def inspect_frame(frame, previous=None, dt=1, area=None, dense=False):
         heat=base64.b64encode(jpg).decode(),
         model="CSRNet Lite" if dense else "HOG",
         motion=None,
+        repeated_presence=None,
     )
     if previous is not None and previous.shape == frame.shape and 0.02 <= dt <= 3:
         stats = motion(cv2.cvtColor(previous, cv2.COLOR_BGR2GRAY), gray, dt)
         prior = people(previous)
+        result["repeated_presence"] = any(
+            np.hypot(x - a, y - b) <= 60 for x, y in points for a, b in prior
+        )
         stats["incoming"], stats["outgoing"] = crossings(prior, points, w / 2)
         stats["growth"] = round((len(points) - len(prior)) / dt, 2)
         stats["bottleneck"] = bool(

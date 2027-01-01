@@ -36,3 +36,14 @@ class VisionTests(unittest.TestCase):
             self.assertIsNone(
                 crowd.inspect_frame(self.image, self.image, dt=6)["motion"]
             )
+
+    def test_restricted(self):
+        with patch.object(
+            crowd, "people", side_effect=[[(100, 60)], [(99, 60)], [(130, 60)], []]
+        ):
+            self.assertTrue(
+                crowd.inspect_frame(self.image, self.image)["repeated_presence"]
+            )
+            self.assertFalse(
+                crowd.inspect_frame(self.image, self.image)["repeated_presence"]
+            )

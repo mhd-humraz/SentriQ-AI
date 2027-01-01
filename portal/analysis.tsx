@@ -3,6 +3,7 @@ import { Activity, Square, Play } from "lucide-react";
 
 type Result = {
   model: string;
+  repeated_presence: boolean | null;
   count: number;
   heat: string;
   per_m2: number | null;
@@ -25,6 +26,7 @@ export function Analysis() {
   useEffect(() => {
     const video = document.querySelector("video")!;
     const clear = () => {
+      form.current?.reset();
       start(false);
       show(undefined);
       note("");
@@ -113,6 +115,7 @@ export function Analysis() {
         if (controller.signal.aborted) return;
         if (!r.ok) {
           show(undefined);
+          previous = undefined;
           note(result.detail || "Frame unavailable");
           if (r.status !== 422 || dense) start(false);
           return;
@@ -193,6 +196,11 @@ export function Analysis() {
               />
             </label>
             <label>
+              <input type="checkbox" name="restricted" /> Flag repeated
+              pedestrian detections in this restricted region for review. No
+              alerts are sent.
+            </label>
+            <label>
               <input type="checkbox" name="dense" /> CSRNet Lite · unvalidated,
               may count empty scenes
             </label>
@@ -213,6 +221,21 @@ export function Analysis() {
       <p role="status">{status}</p>
       {data && (
         <div id="result">
+          {form.current?.querySelector<HTMLInputElement>("[name=restricted]")
+            ?.checked && (
+            <div
+              className="restriction"
+              role="status"
+              data-review={data.repeated_presence}
+            >
+              Restricted region ·{" "}
+              {data.repeated_presence === null
+                ? "Waiting for comparable frames"
+                : data.repeated_presence
+                  ? "Review possible occupancy"
+                  : "No repeated match in these frames"}
+            </div>
+          )}
           <img
             src={"data:image/jpeg;base64," + data.heat}
             alt="Relative concentration and vertical crossing line"

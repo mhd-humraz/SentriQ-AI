@@ -77,3 +77,7 @@ For fixed cameras set crop percentages and optionally enter the surveyed ground 
 Optional model: [CSRNet Lite by Muhammad Asif Khan](https://huggingface.co/muasifk/CSRNet_lite), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Run `python crowd.py` to fetch the pinned ONNX artifact with SHA-256 verification, then enable CSRNet Lite in Region & calibration. No weights are bundled. The adapter assumes ImageNet RGB normalization, stretches to 1024×768 and sums nonnegative map values. Preprocessing and count scale are unverified. A synthetic FFmpeg test pattern with no people returned 21.6. Do not rely on this model for occupancy or alerts.
 
 For labeled still images held out by scene, prepare a CSV headed image,count,scene with paths relative to the CSV. Run `python evaluate.py heldout.csv` and repeat with `--dense`. Compare accepted counts, rejections, MAE and RMSE. These are evaluation tools. No benchmark dataset or campus accuracy result is included.
+
+## Phase 4 pilot
+
+Enable restricted-region review under Region & calibration. The selected rectangle is the monitored area. Two comparable frames with HOG centers within 60 analysis pixels produce an internal review indication. This does not prove an entry, track identity or notify anyone. Reconfigure the region when changing sources. Fire, smoke and fall detection remain future work.

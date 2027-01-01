@@ -478,3 +478,16 @@ main > [role="alert"]:not(:empty) {
   height: 7px;
   background: linear-gradient(90deg, #48378f, #24cecf, #e7da43, #ed4127);
 }
+#result .restriction {
+  display: block;
+  padding: 14px;
+  margin-bottom: 12px;
+  color: #b0c5da;
+  border-radius: 10px;
+  background: #091522;
+}
+#result .restriction[data-review="true"] {
+  color: #ffd48c;
+  background: #392914;
+  border-left: 4px solid #f6ba4d;
+}
