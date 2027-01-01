@@ -91,6 +91,7 @@ def record(engine, user, key, result, restricted=False):
 class Run(BaseModel):
     label: str = Field(min_length=1, max_length=120)
     kind: Literal["live", "replay"]
+    station_id: int | None = None
 
 
 class Decision(BaseModel):
@@ -106,13 +107,24 @@ def attach(app, engine, identity, operator, audit):
             raise HTTPException(422, "Enter a session label")
         key = secrets.token_hex(16)
         with engine().begin() as db:
+            if (
+                data.station_id is not None
+                and not db.execute(
+                    text("SELECT id FROM stations WHERE id=:station_id AND org=:org"),
+                    dict(user, station_id=data.station_id),
+                ).scalar()
+            ):
+                raise HTTPException(404, "Station unavailable")
             db.execute(
-                text("INSERT INTO runs VALUES(:id,:org,:name,:label,:kind,:now)"),
+                text(
+                    "INSERT INTO runs(id,org,actor,label,kind,created,station_id) VALUES(:id,:org,:name,:label,:kind,:now,:station_id)"
+                ),
                 dict(
                     user,
                     id=key,
                     label=data.label.strip(),
                     kind=data.kind,
+                    station_id=data.station_id,
                     now=time.time(),
                 ),
             )
@@ -171,6 +183,13 @@ def attach(app, engine, identity, operator, audit):
             forecast=forecast(rows, time.time()) if run["kind"] == "live" else [],
             incidents=incidents,
         )
+
+    @app.get("/api/runs/{key}/evaluation")
+    def evaluation(key: str, user=Depends(identity)):
+        data = detail(key, user)
+        if data["run"]["kind"] != "live":
+            raise HTTPException(422, "Evaluation requires a live session")
+        return evaluate(data["points"])
 
     @app.patch("/api/incidents/{key}")
     def decide(key: str, data: Decision, user=Depends(operator)):

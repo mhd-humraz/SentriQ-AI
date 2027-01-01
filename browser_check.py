@@ -33,6 +33,7 @@ with sync_playwright() as p:
         t.check("[name=dense]")
     t.fill("[name=area]", "50")
     t.check("[name=history]")
+    t.select_option("[name=station]", index=1)
     t.fill("[name=sessionLabel]", "Browser demo")
     t.click("#sample")
     t.wait_for_selector(".restriction")
@@ -75,6 +76,18 @@ with sync_playwright() as p:
     )
     t.select_option("#history select", index=1)
     t.wait_for_selector("#history .trend")
+    t.click("#operations .ops-title button")
+    t.select_option("#operations article select", index=1)
+    for lang in ("en", "ml", "hi"):
+        t.fill("#alerts textarea[name=" + lang + "]", "Browser test")
+    t.click("#alerts .primary")
+    t.wait_for_selector("#alerts .incident")
+    if t.get_by_role("button", name="Approve test alert").count():
+        t.once("dialog", lambda d: d.accept())
+        t.get_by_role("button", name="Approve test alert").click()
+        t.get_by_text("PUBLISHED", exact=True).wait_for()
+        t.get_by_role("button", name="Cancel alert").click()
+        t.get_by_text("CANCELLED", exact=True).wait_for()
     t.set_viewport_size(dict(width=375, height=812))
     assert t.evaluate("document.body.scrollWidth") <= 375
     t.click("#exit")

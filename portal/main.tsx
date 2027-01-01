@@ -1,3 +1,4 @@
+import { Operations } from "./operations";
 import { History } from "./history";
 import { Analysis } from "./analysis";
 import React, { useState, useEffect, useRef } from "react";
@@ -37,10 +38,10 @@ type Workspace = {
   members: Member[];
 };
 
-function Monitor({ write }: { write: boolean }) {
+function Monitor({ write, stations }: { write: boolean; stations: Station[] }) {
   useEffect(setup, []);
   return (
-    <article>
+    <article id="monitor-card">
       <div className="bar">
         <b>
           <Radio /> Source monitor
@@ -81,7 +82,7 @@ function Monitor({ write }: { write: boolean }) {
       <p>
         <LockKeyhole /> Local playback · Sharing and analysis are optional
       </p>
-      {write && <Analysis />}
+      {write && <Analysis stations={stations} />}
     </article>
   );
 }
@@ -209,11 +210,14 @@ function App() {
             </small>
             <h1 id="monitor">Video operations</h1>
             <nav>
-              <a href="#monitor">Monitor</a>
+              <a href="#operations">Operations</a>
+              <a href="#monitor-card">Monitor</a>
+              <a href="#alerts">Test alerts</a>
               <a href="#library">Footage & feeds</a>
               <a href="#areas">Event zones</a>
               <a href="#history">History & review</a>
             </nav>
+            <Operations role={data.user.role} />
             <section className="stats">
               {[
                 [
@@ -233,7 +237,7 @@ function App() {
             </section>
             {!dialog.current?.open && alert}
             <div className="grid">
-              <Monitor write={writable} />
+              <Monitor write={writable} stations={data.stations} />
               <aside>
                 <div className="bar">
                   <b>Station directory</b>

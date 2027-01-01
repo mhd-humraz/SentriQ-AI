@@ -31,3 +31,7 @@ The benchmark script reports unrounded adjusted metrics. See the table for the p
 ## Phase 5 implementation checks
 
 The deterministic forecast test uses 80 synthetic points at five-second intervals, increasing by 0.5 per step. At 1, 3 and 5 minutes, the rolling-origin linear forecast MAE was 0 for 56, 32 and 8 eligible origins, compared with persistence MAE of 6, 18 and 30. This deliberately linear fixture checks calculation and evaluation logic. It provides no evidence of superiority on real crowd sequences. Missing inputs, time gaps, model changes and stale data are tested for forecast suppression. The new labeled review comparison CLI requires independent incident annotations before meaningful precision/recall can be reported.
+
+## Phase 6 implementation checks
+
+SQLite tests cover station association, stale observation suppression, alert lifecycle, optimistic version conflicts, organization isolation and approval permissions. The Playwright scenario exercises the mapped zone, station-linked analysis, history, shared clips and human-approved drill alert publication/cancellation. These checks verify application behavior, not safety readiness. Automatic route recommendations, public notification delivery, independent incident ground truth, field camera calibration and on-site drills remain outstanding.

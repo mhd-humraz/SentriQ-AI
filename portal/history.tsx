@@ -30,6 +30,13 @@ type Detail = {
   incidents: Incident[];
 };
 export function History({ write }: { write: boolean }) {
+  const [evaluation, setEvaluation] =
+    useState<
+      Record<
+        string,
+        { n: number; linear_mae: number | null; persistence_mae: number | null }
+      >
+    >();
   const [runs, list] = useState<Run[]>([]),
     [selected, select] = useState(""),
     [detail, set] = useState<Detail>(),
@@ -64,6 +71,7 @@ export function History({ write }: { write: boolean }) {
   useEffect(() => {
     const c = new AbortController();
     set(undefined);
+    setEvaluation(undefined);
     refresh(c.signal);
     const t = setInterval(() => refresh(c.signal), 5000);
     return () => {
@@ -167,7 +175,39 @@ export function History({ write }: { write: boolean }) {
             indicators. Latest score {points.at(-1)?.score ?? "unavailable"} /
             100
           </p>
-          <b>Forecast comparison</b>
+          <div className="bar">
+            <b>Forecast comparison</b>
+            {detail.run.kind === "live" && (
+              <button
+                onClick={async () => {
+                  try {
+                    const r = await fetch(
+                      "/api/runs/" + selected + "/evaluation",
+                    );
+                    if (!r.ok) throw Error("Evaluation unavailable");
+                    setEvaluation(await r.json());
+                  } catch (e) {
+                    fail((e as Error).message);
+                  }
+                }}
+              >
+                Evaluate history
+              </button>
+            )}
+          </div>
+          {evaluation && (
+            <div className="forecast">
+              {Object.entries(evaluation).map(([h, v]) => (
+                <div key={h}>
+                  <small>
+                    {Number(h) / 60} min · {v.n} origins
+                  </small>
+                  <span>Linear MAE {v.linear_mae ?? "—"}</span>
+                  <span>Persistence MAE {v.persistence_mae ?? "—"}</span>
+                </div>
+              ))}
+            </div>
+          )}
           {detail.forecast.length ? (
             <div className="forecast">
               {detail.forecast.map((f) => (

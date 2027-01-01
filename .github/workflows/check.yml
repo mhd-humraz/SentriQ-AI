@@ -27,14 +27,14 @@ jobs:
           node-version: '22'
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: pip install -r requirements.txt playwright
-      - run: npm ci --prefix portal && npm run build --prefix portal
+      - run: npm ci --prefix portal && npm test --prefix portal && npm run build --prefix portal
       - run: python -m unittest && python -m alembic upgrade head
       - run: |
           python -m celery -A worker:queue worker --pool=solo &
           python -c 'from worker import preflight; assert preflight.delay().get(timeout=30)["postgis"]'
       - run: python -m playwright install --with-deps chromium
       - run: |
-          python -c 'import app; app.create_user("tester","temporary-ci-only","operator")'
+          python -c 'import app; app.create_user("tester","temporary-ci-only","admin")'
           python -m uvicorn app:app &
           curl --retry 10 --retry-connrefused -fsS http://127.0.0.1:8000/
           python browser_check.py

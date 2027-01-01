@@ -327,6 +327,9 @@ attach(app, lambda: engine, identity, operator, audit)
 from history import attach as attach_history
 
 attach_history(app, lambda: engine, identity, operator, audit)
+from operations import attach as attach_operations
+
+attach_operations(app, lambda: engine, identity, operator, audit)
 
 if Path("portal/dist/index.html").exists():
     app.mount("/", StaticFiles(directory="portal/dist", html=True))

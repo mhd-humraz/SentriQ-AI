@@ -1,5 +1,5 @@
 export function setup() {
-  const root = document.querySelector("article");
+  const root = document.querySelector("#monitor-card");
   const $ = (s) => root.querySelector(s);
   const video = $("video");
   let stream,

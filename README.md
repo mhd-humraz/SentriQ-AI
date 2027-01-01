@@ -118,3 +118,13 @@ Migration 003 adds aggregate history and incident tables. Back up the database b
 Run `python evaluate_fusion.py labeled.jsonl` with independently reviewed JSONL rows containing `observation` (API response without the heat image) and boolean `positive` for the defined incident class. The CLI compares threshold-based, independent hazard and correlated detection rules, with unknown observations counted separately. Threshold 50 is a research parameter. Precision/recall are conditional on available observations. Run `python evaluate_fusion.py series.jsonl --forecast` with rows containing created (seconds), score and model from one steady, verified live session to compare rolling-origin forecast MAE.
 
 The synthetic trend test with 80 points at 5-second intervals and a rise of 0.5 per sample yielded linear MAE 0 and persistence MAE 6, 18, 30 at 1/3/5 minutes (56, 32, 8 scored origins). This tests code on a deliberately linear sequence. It is not predictive performance on a real crowd. Independent labeled hazard sequences and forecast validation remain outstanding.
+
+## Phase 6 command operations
+
+Open **Command overview** to inspect your organization's mapped zones, the most recent station session, pending incident count, test alerts and audit records. Associate the analysis session with a registered station before starting retained metrics. Keep station assignments fixed for the lifetime of a retained session. A recent live observation is at most eight seconds old. Replay, stale and unobserved stations do not show a live count or index. The dashboard does not sum overlapping camera counts. Geographic circles describe configured zones, not actual crowd footprints. The optional OpenStreetMap background requests external tiles.
+
+Create a test alert for a mapped zone, optionally link a confirmed observation from that station's zone, enter all three reviewed translations and select an expiry of 1–60 minutes. An administrator must approve publication. Cancellation revokes the test alert; expired alerts do not remain active. This is a drill workflow only. It does not send SMS, push notifications or emergency instructions. Export JSON from Reports & audit; keep it private. Only administrators see the audit trail.
+
+In History & review, use live-session evaluation to inspect rolling-origin forecast error against persistence. Evaluation requires a verified stationary camera and enough complete observations. Do not equate engineering checks with real-world safety performance.
+
+Migration 004 adds station association and the alert lifecycle. Back up the database, stop the old server, apply `python -m alembic upgrade head`, and rebuild the portal.

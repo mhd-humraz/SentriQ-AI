@@ -34,7 +34,11 @@ type Result = {
     conflict: boolean;
   };
 };
-export function Analysis() {
+export function Analysis({
+  stations,
+}: {
+  stations: { id: number; event: string; zone: string; camera: string }[];
+}) {
   const [evidence, save] = useState<Result[]>([]);
   const [running, start] = useState(false),
     [data, show] = useState<Result>(),
@@ -72,6 +76,9 @@ export function Analysis() {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
+              station_id: config.get("station")
+                ? Number(config.get("station"))
+                : null,
               label:
                 String(config.get("sessionLabel")).trim() || "Camera review",
               kind:
@@ -248,6 +255,17 @@ export function Analysis() {
               maxLength={120}
               placeholder="Optional event / camera name"
             />
+          </label>
+          <label>
+            Associate station (optional)
+            <select name="station">
+              <option value="">Unassigned session</option>
+              {stations.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.event} / {s.zone} / {s.camera}
+                </option>
+              ))}
+            </select>
           </label>
           <details>
             <summary>Region & calibration</summary>

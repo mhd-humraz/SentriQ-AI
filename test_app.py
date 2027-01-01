@@ -104,7 +104,7 @@ class ConsoleTests(unittest.TestCase):
         import os
 
         with patch.dict(os.environ, DATABASE_URL=str(app.engine.url)):
-            self.assertEqual(preflight.run()["migration"], "003")
+            self.assertEqual(preflight.run()["migration"], "004")
 
     def test_geography(self):
         self.login("operator")
@@ -251,3 +251,89 @@ class ConsoleTests(unittest.TestCase):
         self.assertEqual(len(detail["points"]), 1)
         self.assertEqual(detail["forecast"], [])
         self.assertIsNone(detail["points"][0]["score"])
+
+    def test_operations_alerts(self):
+        self.login("admin")
+        self.client.post("/api/stations", json=self.station)
+        self.client.put(
+            "/api/zones",
+            json=dict(event="Festival", zone="Hall", lat=10, lon=76, radius=50),
+        )
+        current = self.client.get("/api/operations").json()
+        self.assertFalse(current["stations"][0]["fresh"])
+        zone = current["zones"][0]["id"]
+        data = dict(
+            zone_id=zone,
+            duration=5,
+            messages=dict(en="Test drill", ml="പരിശീലനം", hi="अभ्यास"),
+        )
+        alert = self.client.post("/api/alerts", json=data)
+        self.assertEqual(alert.status_code, 201)
+        key = alert.json()["id"]
+        url = "/api/alerts/" + key
+        self.assertEqual(
+            self.client.patch(url, json=dict(action="publish", version=1)).status_code,
+            200,
+        )
+        self.assertEqual(
+            self.client.patch(url, json=dict(action="publish", version=1)).status_code,
+            409,
+        )
+        self.assertEqual(
+            self.client.get("/api/operations").json()["alerts"][0]["status"],
+            "published",
+        )
+        self.assertEqual(
+            self.client.patch(url, json=dict(action="cancel", version=2)).status_code,
+            200,
+        )
+        app.create_user("peer", "example-only-pass", "operator", "Different")
+        self.client.post(
+            "/api/login", json=dict(name="peer", password="example-only-pass")
+        )
+        self.assertEqual(self.client.get("/api/operations").json()["alerts"], [])
+        self.assertEqual(
+            self.client.patch(url, json=dict(action="publish", version=3)).status_code,
+            403,
+        )
+        self.assertEqual(self.client.post("/api/alerts", json=data).status_code, 422)
+
+    def test_station_history(self):
+        from history import record
+        from unittest.mock import patch
+
+        self.login("operator")
+        self.client.post("/api/stations", json=self.station)
+        station = self.client.get("/api/workspace").json()["stations"][0]["id"]
+        self.assertEqual(
+            self.client.post(
+                "/api/runs", json=dict(label="invalid", kind="live", station_id=999)
+            ).status_code,
+            404,
+        )
+        run = self.client.post(
+            "/api/runs", json=dict(label="Gate", kind="live", station_id=station)
+        ).json()["id"]
+        user = dict(org="Default", name="test", role="operator")
+        sample = dict(
+            model="HOG",
+            count=3,
+            per_m2=None,
+            motion=None,
+            hazards=None,
+            review=dict(combined=False, reasons=[]),
+            repeated_presence=False,
+        )
+        record(app.engine, user, run, sample)
+        self.assertTrue(
+            self.client.get("/api/operations").json()["stations"][0]["fresh"]
+        )
+        import operations, time
+
+        with patch.object(operations.time, "time", return_value=time.time() + 10):
+            row = self.client.get("/api/operations").json()["stations"][0]
+            self.assertFalse(row["fresh"])
+            self.assertIsNone(row["count"])
+        self.assertEqual(
+            self.client.get("/api/runs/" + run + "/evaluation").status_code, 200
+        )
