@@ -7,3 +7,4 @@ psycopg[binary]>=3.2,<4
 PyJWT>=2.10,<3
 celery[redis]>=5.5,<6
 opencv-python-headless>=4.10,<5
+onnxruntime>=1.20,<2

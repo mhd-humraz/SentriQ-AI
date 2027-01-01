@@ -1,3 +1,4 @@
+import { Analysis } from "./analysis";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -35,7 +36,7 @@ type Workspace = {
   members: Member[];
 };
 
-function Monitor() {
+function Monitor({ write }: { write: boolean }) {
   useEffect(setup, []);
   return (
     <article>
@@ -77,9 +78,9 @@ function Monitor() {
       </p>
       <p id="message" role="status" />
       <p>
-        <LockKeyhole /> Local files stay private unless uploaded · AI
-        unavailable
+        <LockKeyhole /> Local playback · Sharing and analysis are optional
       </p>
+      {write && <Analysis />}
     </article>
   );
 }
@@ -230,7 +231,7 @@ function App() {
             </section>
             {!dialog.current?.open && alert}
             <div className="grid">
-              <Monitor />
+              <Monitor write={writable} />
               <aside>
                 <div className="bar">
                   <b>Station directory</b>

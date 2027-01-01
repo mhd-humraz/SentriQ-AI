@@ -224,3 +224,52 @@ def attach(app, engine, identity, operator, audit):
             return sample(clip.path)
         except ValueError as exc:
             raise HTTPException(422, str(exc))
+
+    @app.post("/api/frames")
+    async def analyze(
+        request: Request,
+        width: int,
+        height: int,
+        dt: float = 1,
+        area: float | None = None,
+        dense: bool = False,
+        user=Depends(operator),
+    ):
+        import numpy as np
+        from crowd import inspect_frame
+
+        if (
+            not 64 <= width <= 640
+            or not 128 <= height <= 480
+            or (area is not None and not 0.01 <= area <= 1e6)
+        ):
+            raise HTTPException(422, "Invalid dimensions or area")
+        if request.headers.get("content-type") != "application/octet-stream":
+            raise HTTPException(415, "Expected RGB bytes")
+        size = width * height * 3
+        buffer = bytearray()
+        async for chunk in request.stream():
+            if len(buffer) + len(chunk) > 2 * size:
+                raise HTTPException(413, "Frame limit exceeded")
+            buffer.extend(chunk)
+        if len(buffer) not in (size, 2 * size):
+            raise HTTPException(422, "Incomplete frame")
+        frames = (
+            np.frombuffer(buffer, dtype=np.uint8)
+            .reshape(-1, height, width, 3)[:, :, :, ::-1]
+            .copy()
+        )
+        if slots.locked():
+            raise HTTPException(429, "Processor busy")
+        try:
+            async with slots:
+                return await asyncio.to_thread(
+                    inspect_frame,
+                    frames[-1],
+                    frames[0] if len(frames) == 2 else None,
+                    dt,
+                    area,
+                    dense,
+                )
+        except ValueError as exc:
+            raise HTTPException(422, str(exc))

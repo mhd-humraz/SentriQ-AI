@@ -169,3 +169,18 @@ class ConsoleTests(unittest.TestCase):
             with patch.object(media, "TTL", -1):
                 self.client.get("/api/media")
                 self.assertFalse(media.path(key).exists())
+
+    def test_frames(self):
+        self.login("operator")
+
+        def send(payload):
+            return self.client.post(
+                "/api/frames?width=160&height=128",
+                content=payload,
+                headers={"Content-Type": "application/octet-stream"},
+            )
+
+        self.assertEqual(send(b"bad").status_code, 422)
+        self.assertEqual(send(bytes(160 * 128 * 3)).status_code, 422)
+        self.assertEqual(send(bytes(160 * 128 * 7)).status_code, 413)
+        self.assertEqual(send(bytes(range(256)) * 240).status_code, 200)

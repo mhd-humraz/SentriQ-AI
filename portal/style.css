@@ -428,3 +428,53 @@ main > [role="alert"]:not(:empty) {
 .report strong {
   color: #82edda;
 }
+.analysis {
+  border-top: 1px solid #304357;
+  padding-top: 20px;
+  margin-top: 22px;
+}
+.analysis fieldset {
+  border: 0;
+  margin: 0 0 16px;
+  padding: 0;
+  min-width: 0;
+}
+.analysis summary {
+  cursor: pointer;
+  color: #8fe9d8;
+}
+.analysis input[type="checkbox"] {
+  width: auto;
+}
+.crop,
+.measures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+  gap: 10px;
+}
+.crop label {
+  margin: 0;
+  text-transform: capitalize;
+}
+.measures div {
+  padding: 12px;
+  background: #081521;
+  color: #abc3cc;
+  border-radius: 12px;
+  font-size: 12px;
+}
+.measures strong {
+  color: #f3fffd;
+  font-size: 18px;
+}
+.analysis img {
+  display: block;
+  width: 100%;
+  border-radius: 12px;
+}
+.analysis i {
+  display: inline-block;
+  width: 58px;
+  height: 7px;
+  background: linear-gradient(90deg, #48378f, #24cecf, #e7da43, #ed4127);
+}

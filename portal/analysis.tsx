@@ -1,0 +1,257 @@
+import { useEffect, useState, useRef } from "react";
+import { Activity, Square, Play } from "lucide-react";
+
+type Result = {
+  model: string;
+  count: number;
+  heat: string;
+  per_m2: number | null;
+  motion: null | {
+    speed: number;
+    direction: string;
+    incoming: number;
+    outgoing: number;
+    growth: number;
+    rapid: boolean;
+    bottleneck: boolean;
+    conflict: boolean;
+  };
+};
+export function Analysis() {
+  const [running, start] = useState(false),
+    [data, show] = useState<Result>(),
+    [status, note] = useState(""),
+    form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    const video = document.querySelector("video")!;
+    const clear = () => {
+      start(false);
+      show(undefined);
+      note("");
+    };
+    video.addEventListener("emptied", clear);
+    return () => video.removeEventListener("emptied", clear);
+  }, []);
+  useEffect(() => {
+    if (!running) return;
+    const video = document.querySelector("video")!,
+      canvas = document.createElement("canvas"),
+      ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+    const config = new FormData(form.current!);
+    const area = config.get("area"),
+      dense = config.has("dense");
+    let previous: Uint8Array | undefined,
+      last = -1,
+      timer: number;
+    const controller = new AbortController();
+    async function tick() {
+      try {
+        if (
+          video.paused ||
+          video.readyState < 2 ||
+          !video.videoWidth ||
+          video.currentTime === last
+        ) {
+          note("Waiting for playback");
+          show(undefined);
+          previous = undefined;
+          return;
+        }
+        const x = Number(config.get("left")),
+          y = Number(config.get("top")),
+          w = Number(config.get("width")),
+          h = Number(config.get("height"));
+        if (x + w > 100 || y + h > 100)
+          throw Error("Region extends outside the frame");
+        const sx = video.videoWidth / 100,
+          sy = video.videoHeight / 100,
+          scale = Math.min(640 / (w * sx), 480 / (h * sy), 1);
+        canvas.width = Math.round(w * sx * scale);
+        canvas.height = Math.round(h * sy * scale);
+        if (canvas.height < 128 || canvas.width < 64)
+          throw Error("Use a larger region or higher resolution");
+        ctx.drawImage(
+          video,
+          x * sx,
+          y * sy,
+          w * sx,
+          h * sy,
+          0,
+          0,
+          canvas.width,
+          canvas.height,
+        );
+        const rgba = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+        const bytes = new Uint8Array((rgba.length / 4) * 3);
+        for (let i = 0, j = 0; i < rgba.length; i += 4) {
+          bytes[j++] = rgba[i];
+          bytes[j++] = rgba[i + 1];
+          bytes[j++] = rgba[i + 2];
+        }
+        const dt = video.currentTime - last;
+        last = video.currentTime;
+        const body = new Blob(
+          previous && previous.length === bytes.length && dt > 0
+            ? [previous.buffer as ArrayBuffer, bytes]
+            : [bytes],
+          { type: "application/octet-stream" },
+        );
+        previous = bytes;
+        const r = await fetch(
+          "/api/frames?width=" +
+            canvas.width +
+            "&height=" +
+            canvas.height +
+            "&dt=" +
+            dt +
+            "&dense=" +
+            dense +
+            (area ? "&area=" + area : ""),
+          { method: "POST", body, signal: controller.signal },
+        );
+        const result = await r.json();
+        if (controller.signal.aborted) return;
+        if (!r.ok) {
+          show(undefined);
+          note(result.detail || "Frame unavailable");
+          if (r.status !== 422 || dense) start(false);
+          return;
+        }
+        show(result);
+        note("Sample · " + new Date().toLocaleTimeString());
+      } catch (e) {
+        if (!controller.signal.aborted) {
+          note((e as Error).message);
+          start(false);
+          show(undefined);
+        }
+      } finally {
+        if (!controller.signal.aborted) timer = window.setTimeout(tick, 650);
+      }
+    }
+    tick();
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [running]);
+  const m = data?.motion;
+  return (
+    <section className="analysis">
+      <b>
+        <Activity /> Crowd analysis
+      </b>
+      <p>
+        Experimental · Sends sampled frames to this server while running. Frames
+        are processed in memory.
+      </p>
+      <form
+        ref={form}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!running && document.querySelector("video")!.hidden) {
+            note("Open a source first");
+            return;
+          }
+          show(undefined);
+          note("");
+          start(!running);
+        }}
+      >
+        <fieldset hidden={running}>
+          <details>
+            <summary>Region & calibration</summary>
+            <p>
+              Crop from the top left as a percentage of the frame. Enter the
+              measured ground area only for the selected region of a fixed
+              camera.
+            </p>
+            <div className="crop">
+              {["left", "top", "width", "height"].map((k, i) => (
+                <label key={k}>
+                  {k} %
+                  <input
+                    type="number"
+                    name={k}
+                    required
+                    min={i < 2 ? 0 : 1}
+                    max={100}
+                    defaultValue={i < 2 ? 0 : 100}
+                  />
+                </label>
+              ))}
+            </div>
+            <label>
+              Area (m²)
+              <input
+                type="number"
+                name="area"
+                min=".01"
+                max="1000000"
+                step="any"
+                placeholder="Uncalibrated"
+              />
+            </label>
+            <label>
+              <input type="checkbox" name="dense" /> CSRNet Lite · unvalidated,
+              may count empty scenes
+            </label>
+          </details>
+        </fieldset>
+        <button className={running ? "" : "primary"} id="sample">
+          {running ? (
+            <>
+              <Square /> Stop analysis
+            </>
+          ) : (
+            <>
+              <Play /> Analyze source
+            </>
+          )}
+        </button>
+      </form>
+      <p role="status">{status}</p>
+      {data && (
+        <div id="result">
+          <img
+            src={"data:image/jpeg;base64," + data.heat}
+            alt="Relative concentration and vertical crossing line"
+          />
+          <p>
+            {data.model} · Relative concentration · Low <i /> High
+          </p>
+          <div className="measures">
+            {[
+              ["Estimate", data.count],
+              ["Per m²", data.per_m2],
+              ["Motion", m ? m.speed + " px/s" : null],
+              ["Direction", m?.direction],
+              ["Right / left", m ? m.incoming + " / " + m.outgoing : null],
+              ["Δ HOG / s", m?.growth],
+            ].map(([label, value]) => (
+              <div key={label}>
+                {label}
+                <strong>{value ?? "—"}</strong>
+              </div>
+            ))}
+          </div>
+          {m && (
+            <p>
+              {[
+                m.conflict && "Opposing motion",
+                m.rapid && "Rapid motion",
+                m.bottleneck && "Possible bottleneck",
+              ]
+                .filter(Boolean)
+                .join(" · ") || "No motion flags in this sample"}
+            </p>
+          )}
+          <p>
+            Crossings use matched detections across the center line. Camera
+            movement can distort all readings. No safety assessment.
+          </p>
+        </div>
+      )}
+    </section>
+  );
+}

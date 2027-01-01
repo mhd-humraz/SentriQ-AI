@@ -67,3 +67,13 @@ Upload an authorized video and choose **Sample pedestrians**. This runs the Open
 This detector is a sparse-scene baseline. Occlusion, camera angle, low resolution and dense scenes can cause large errors. A zero does not establish that a scene is empty. The tests use synthetic video to verify the pipeline. Accuracy, live crowd counting, density maps and risk prediction remain unevaluated.
 
 For HTTP sources use a streamable format. For MP4 on servers without byte-range support, place the index first (fast start). A regular MP4 with a trailing index failed the non-seekable HTTP fixture. Use Open video or Upload for ordinary files.
+
+### Live analysis and calibration
+
+After connecting an authorized camera or playing a clip, an operator can choose **Analyze source**. This explicitly sends reduced RGB samples to the same API. Local playback alone sends no frames. There is no frame archive for this endpoint. Stop analysis or disconnect to end sampling.
+
+For fixed cameras set crop percentages and optionally enter the surveyed ground area of that exact rectangle in square metres. This is manual area calibration only. It does not reconstruct perspective, depth or ground speed. The area must be rechecked when the view changes. The relative heatmap is normalized separately for every frame. Farneback optical flow gives 90th percentile image speed and dominant direction. Matching HOG centers across the vertical line approximates crossings, without tracking identities. HOG change is detections per second. Motion metrics are withheld across gaps over three seconds. Rapid flow, conflicting directions and clustered low-motion detections are heuristic review flags. They have no validated safety thresholds.
+
+Optional model: [CSRNet Lite by Muhammad Asif Khan](https://huggingface.co/muasifk/CSRNet_lite), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Run `python crowd.py` to fetch the pinned ONNX artifact with SHA-256 verification, then enable CSRNet Lite in Region & calibration. No weights are bundled. The adapter assumes ImageNet RGB normalization, stretches to 1024×768 and sums nonnegative map values. Preprocessing and count scale are unverified. A synthetic FFmpeg test pattern with no people returned 21.6. Do not rely on this model for occupancy or alerts.
+
+For labeled still images held out by scene, prepare a CSV headed image,count,scene with paths relative to the CSV. Run `python evaluate.py heldout.csv` and repeat with `--dense`. Compare accepted counts, rejections, MAE and RMSE. These are evaluation tools. No benchmark dataset or campus accuracy result is included.
