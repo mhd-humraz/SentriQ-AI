@@ -96,3 +96,7 @@ python crowd.py
 - Select **Fire, smoke & fall review** before **Analyze source**. The server processes the selected crop. Fire and smoke use a 0.50 score threshold. Two boxes of the same type overlapping above 0.15 IoU register as repeated. Confidence scores are detector scores, not probabilities of an incident.
 - Possible falls require a change from upright to horizontal torso geometry with overlapping boxes and downward center movement. This is a heuristic. Sitting, camera motion and occlusion may mislead it. A fall between sampled frames may be missed.
 - The browser keeps up to five recent review frames in memory, replacing closely spaced candidates. Downloading a snapshot creates a local JPEG containing the heatmap and candidate annotations. Source changes clear the in-memory list. Downloads must be handled privately. No emergency dispatch or public notification is connected.
+
+## Phase 5 starting point
+
+The internal signal review lists distinct hazard and movement cues, missing inputs and a versioned rule. A repeated fire or smoke candidate, or a possible fall transition, together with a motion flag in the same frame pair triggers combined review. This is an experimental triage rule. It cannot establish causation or predict a disaster. Numerical risk scoring, time-series forecasting and public messaging are not enabled.

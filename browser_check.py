@@ -34,6 +34,7 @@ with sync_playwright() as p:
     t.fill("[name=area]", "50")
     t.click("#sample")
     t.wait_for_selector(".restriction")
+    t.wait_for_selector("#result section.restriction")
     t.wait_for_selector("#result img")
     t.wait_for_selector("#result .measures strong")
     t.click("#sample")

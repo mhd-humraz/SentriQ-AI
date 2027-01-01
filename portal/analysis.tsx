@@ -4,6 +4,12 @@ import { Activity, Square, Play } from "lucide-react";
 type Result = {
   model: string;
   quality: string;
+  review: {
+    combined: boolean;
+    reasons: string[];
+    missing: string[];
+    rule: string;
+  };
   hazards:
     null | { label: string; score: number; repeat: boolean; box: number[] }[];
   captured: string;
@@ -295,6 +301,25 @@ export function Analysis() {
                   : "No repeated match in these frames"}
             </div>
           )}
+          <section
+            className="restriction"
+            data-review={data.review.combined}
+            role="status"
+          >
+            <b>
+              {data.review.combined
+                ? "Combined signals · Officer review"
+                : "Signal review"}
+            </b>
+            <p>
+              {data.review.reasons.join(" · ") ||
+                "No matching review rule in this sample"}
+            </p>
+            {data.review.missing.length > 0 && (
+              <p>Limitations · {data.review.missing.join(" · ")}</p>
+            )}
+            <small>{data.review.rule} · Experimental</small>
+          </section>
           <div className="reviewbar">
             <b>{data.model}</b>
             <span>{data.quality}</span>

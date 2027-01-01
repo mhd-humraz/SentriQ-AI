@@ -185,6 +185,9 @@ def inspect_frame(
             and sum(abs(x - w / 2) < w * 0.2 for x, y in points) >= 3
         )
         result["motion"] = stats
+    from fusion import assess
+
+    result["review"] = assess(result)
     return result
 
 
