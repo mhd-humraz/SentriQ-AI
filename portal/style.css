@@ -409,3 +409,22 @@ main > [role="alert"]:not(:empty) {
     width: 100%;
   }
 }
+.report {
+  order: 5;
+  width: 100%;
+  background: #091522;
+  border-radius: 12px;
+  padding: 18px;
+}
+.report > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(58px, 1fr));
+  gap: 8px;
+}
+.report > div span {
+  border-left: 2px solid #3a9a91;
+  padding-left: 9px;
+}
+.report strong {
+  color: #82edda;
+}

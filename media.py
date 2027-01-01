@@ -214,3 +214,13 @@ def attach(app, engine, identity, operator, audit):
                 await proc.wait()
 
         return StreamingResponse(frames(), media_type="video/webm")
+
+    @app.post("/api/media/{key}/samples")
+    def baseline(key: str, user=Depends(operator)):
+        from vision import sample
+
+        clip = play(key, user)
+        try:
+            return sample(clip.path)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc))

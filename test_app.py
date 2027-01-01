@@ -135,7 +135,7 @@ class ConsoleTests(unittest.TestCase):
                     "-f",
                     "lavfi",
                     "-i",
-                    "testsrc2=s=160x120:d=1",
+                    "testsrc2=s=320x240:d=1",
                     str(movie),
                 ],
                 check=True,
@@ -153,6 +153,9 @@ class ConsoleTests(unittest.TestCase):
                 self.assertEqual(send(b"too large").status_code, 413)
             key = send(movie.read_bytes()).json()["id"]
             url = "/api/media/" + key
+            samples = self.client.post(url + "/samples").json()
+            self.assertEqual(samples[0]["seconds"], 0)
+            self.assertGreaterEqual(samples[0]["detections"], 0)
             self.assertEqual(
                 self.client.get(url, headers={"Range": "bytes=0-127"}).status_code, 206
             )
@@ -161,6 +164,7 @@ class ConsoleTests(unittest.TestCase):
                 "/api/login", json=dict(name="peer", password="example-only-pass")
             )
             self.assertEqual(self.client.get(url).status_code, 404)
+            self.assertEqual(self.client.post(url + "/samples").status_code, 404)
             self.assertEqual(self.client.delete(url).status_code, 404)
             with patch.object(media, "TTL", -1):
                 self.client.get("/api/media")

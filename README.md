@@ -1,6 +1,6 @@
 # SentriQ AI · Command
 
-Local research prototype for authorized campus video review. No AI detection or public warnings are active.
+Local research prototype for authorized campus video review. Experimental pedestrian sampling is available on shared clips. No public warnings are active.
 
 ## Start on Windows
 
@@ -59,3 +59,11 @@ RTSP defaults to TCP. Set RTSP_TRANSPORT to udp for UDP cameras. Direct HTTP(S) 
 Operators can share authorized clips with their organization. The API accepts raw bytes up to 100 MiB, converts at most the first five minutes to silent WebM, and removes temporary originals. The two-minute conversion timeout may reject large or complex files. Keep MEDIA_ROOT (default recordings) private, outside any web root, on storage shared by API and worker. Access expires after 24 hours. Cleanup runs when the library opens and every 15 minutes if running a Celery worker plus `python -m celery -A worker:queue beat`. Stop playback before deleting a file on Windows. Downloaded copies must be managed separately.
 
 This is a trusted local pilot. Use an isolated media processor and storage quotas before accepting untrusted uploads. Do not use it for operational safety decisions.
+
+## Phase 3 experiment
+
+Upload an authorized video and choose **Sample pedestrians**. This runs the OpenCV 4 HOG linear SVM on one frame per second for up to 12 seconds, returning the number of candidate boxes per sampled frame. It runs on CPU without downloading weights. No face templates, identities or tracking data are generated. Samples are displayed in the current browser session only.
+
+This detector is a sparse-scene baseline. Occlusion, camera angle, low resolution and dense scenes can cause large errors. A zero does not establish that a scene is empty. The tests use synthetic video to verify the pipeline. Accuracy, live crowd counting, density maps and risk prediction remain unevaluated.
+
+For HTTP sources use a streamable format. For MP4 on servers without byte-range support, place the index first (fast start). A regular MP4 with a trailing index failed the non-seekable HTTP fixture. Use Open video or Upload for ordinary files.

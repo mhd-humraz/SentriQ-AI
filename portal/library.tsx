@@ -8,6 +8,28 @@ export function Library({ write }: { write: boolean }) {
   });
   const [message, status] = useState(""),
     [busy, lock] = useState(false);
+  const [report, show] = useState<{
+    id: string;
+    points: { seconds: number; detections: number }[];
+  }>();
+  async function analyze(c: Clip) {
+    lock(true);
+    status("Sampling frames…");
+    show(undefined);
+    try {
+      const result = await fetch("/api/media/" + c.id + "/samples", {
+        method: "POST",
+      });
+      const points = await result.json();
+      if (!result.ok) throw Error(points.detail);
+      show({ id: c.id, points });
+      status("");
+    } catch (e) {
+      status((e as Error).message);
+    } finally {
+      lock(false);
+    }
+  }
   const file = useRef<HTMLInputElement>(null);
   async function update(path = "", method = "GET", body?: File) {
     lock(true);
@@ -84,6 +106,32 @@ export function Library({ write }: { write: boolean }) {
           <span>
             Until {new Date((c.created + 86400) * 1000).toLocaleString()}
           </span>
+          {write && (
+            <button
+              className="analyze"
+              disabled={busy}
+              onClick={() => analyze(c)}
+            >
+              Sample pedestrians
+            </button>
+          )}
+          {report?.id === c.id && (
+            <div className="report">
+              <b>Experimental · HOG pedestrian detections</b>
+              <p>
+                One frame per second, up to 12 seconds. Detections can miss
+                people or include objects. These are not unique counts or safety
+                estimates.
+              </p>
+              <div>
+                {report.points.map((p) => (
+                  <span key={p.seconds}>
+                    {p.seconds}s <strong>{p.detections}</strong>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
           {write && (
             <button
               aria-label="Remove clip"

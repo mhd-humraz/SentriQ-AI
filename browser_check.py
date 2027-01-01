@@ -41,6 +41,8 @@ with sync_playwright() as p:
     t.set_input_files("#upload-file", clip.value.path())
     t.click("#library .item button:first-child")
     t.wait_for_selector('#state:text-is("SHARED")')
+    t.click(".analyze")
+    t.wait_for_selector(".report strong")
     t.click("#stop")
     t.once("dialog", lambda d: d.accept())
     t.click("[aria-label='Remove clip']")
