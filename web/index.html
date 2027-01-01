@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SentriQ • Command</title>
+<link rel="stylesheet" href="/style.css">
+<header><strong><svg width="35" height="35" viewBox="0 0 40 40" aria-hidden="true"><path fill="none" stroke="#60ecd2" stroke-width="3" d="M20 3 36 9V19Q36 30 20 37Q4 30 4 19V9Z M10 18Q20 6 30 18Q20 30 10 18Z"/><circle fill="#60ecd2" cx="20" cy="18" r="3"/></svg>SentriQ <small>COMMAND</small></strong><button id="exit" hidden>Sign out</button></header>
+<main>
+<section id="welcome" hidden>
+<div class="art"><div class="radar"></div><small>01 / VIDEO OPERATIONS</small><h1>SentriQ<br>Command</h1><p>One workspace for campus events, monitoring zones and camera previews.</p></div>
+<form id="login"><small>LOCAL WORKSPACE</small><h2>Sign in</h2>
+<label>Username<input name="name" autocomplete="username" required></label>
+<label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+<button class="primary">Open console →</button><p role="alert"></p></form>
+</section>
+<section id="console" hidden>
+<small id="account"></small><h1>Video operations</h1>
+<div class="grid"><article><div class="bar"><b>Source monitor</b><small id="state">IDLE</small></div>
+<div class="screen"><div id="empty"><div class="lens">◎</div>Choose a video source</div><video hidden controls muted playsinline></video></div>
+<div class="tools"><button class="primary" id="start">Connect camera</button><button id="open">Open video</button><input hidden type="file" accept="video/*" id="file"><button id="stop" disabled>Disconnect</button></div>
+<select hidden aria-label="Camera device" id="devices"></select>
+<p id="message" role="status"></p>
+<p>Preview stays on this device. AI analysis is unavailable.</p></article>
+<aside><div class="bar"><b>Stations</b><button id="new">+ Add</button></div>
+<p>Station labels are shared. Select the matching device manually.</p>
+<div id="list"></div></aside></div>
+</section>
+<p id="error" role="alert"></p>
+</main>
+<dialog><form id="station"><small>MONITORING SETUP</small><h2>Add station</h2>
+<label>Event<input name="event" maxlength="80" required placeholder="College festival"></label>
+<label>Zone<input name="zone" maxlength="80" required placeholder="Courtyard"></label>
+<label>Camera name<input name="camera" maxlength="80" required placeholder="North gate"></label>
+<p role="alert"></p><button class="primary">Save station</button> <button type="button" id="cancel">Cancel</button></form></dialog>
+<script type="module" src="/console.js"></script>
+</html>
