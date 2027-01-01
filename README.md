@@ -1,36 +1,45 @@
 # SentriQ AI · Command
 
-Local academic prototype for camera setup and footage review. **No hazard detection or emergency alerts are active.** Keep this development server on localhost.
+Local research prototype for authorized campus video review. No AI detection or public warnings are active.
 
 ## Start on Windows
 
-Use Python 3.12 in PowerShell from the repository root.
+Use Python 3.12 and Node 22.12+ from the repository root. Stop the old server and back up command.sqlite before upgrading. The migration keeps existing accounts and stations under Default and expires old sessions.
 
 ```powershell
 py -3.12 -m venv .venv
-.\.venv\Scripts\python -m pip install -r requirements.txt
-.\.venv\Scripts\python app.py operator
-.\.venv\Scripts\python -m uvicorn app:app
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+npm ci --prefix portal
+npm run build --prefix portal
+python -m alembic upgrade head
+python app.py supervisor --role admin --org Default
+python -m uvicorn app:app
 ```
 
-Choose a password of at least 12 characters. Create the account once. On later starts run only the last command. Open [Command](http://127.0.0.1:8000/) and sign in as operator.
+Create the supervisor once with a unique username and password of 12+ characters. On restart activate the environment and run the last command. Visit [Command](http://127.0.0.1:8000/) or [API documentation](http://127.0.0.1:8000/docs).
 
-## First walkthrough
+## Workspace
 
-1. Add a station with an event, zone and camera label. SQLite persists these labels in command.sqlite. All users share this single workspace.
-2. For authorized footage, use **Connect camera**, allow video access and select your webcam or DroidCam virtual camera if the desktop client exposes it. Disconnect releases the camera. The station directory does not automatically bind devices.
-3. Use **Open video** for browser-compatible files. Playback stays in your browser. There is no server upload, recording or remote viewing yet.
-4. Sign out. To add a read-only station viewer, run the account command with a different username and append `--role viewer`. Both roles can preview local media.
+Use the account command with a new organization to provision it. Usernames are unique across organizations. Admins manage roles within their organization. Changing roles invalidates the affected user's sessions. Operators and admins create, edit and delete stations. Each station groups event, zone and camera labels. Events and zones are derived from these labels, with no separate geometry or schedule editor. Viewers can browse and preview local footage.
 
-## Engineering notes
+Connect a webcam and select DroidCam if exposed by its desktop client. Open video plays a browser-compatible file locally. Disconnect releases the stream. Labels do not bind devices. Use only authorized sources.
 
-FastAPI serves the static JavaScript console and same-origin API. See [API docs](http://127.0.0.1:8000/docs). Session cookies expire after eight hours. Keep the database private. No public registration, rate limiting, tenant isolation or production TLS configuration is provided.
+## Infrastructure
 
-Run `python -m unittest` in the virtual environment. CI also checks JavaScript syntax and runs a Playwright walkthrough with a simulated camera and disposable account in a clean runner.
+SQLite works for local review. For a fresh PostGIS workspace set PG_PASSWORD to a random URL-safe password and run `docker compose up -d`. Once ready, set the following in both PowerShell windows before migration, account setup, API and worker startup.
 
-## Planned work
+```powershell
+$env:DATABASE_URL="postgresql+psycopg://sentriq:$env:PG_PASSWORD@localhost:5433/sentriq"
+$env:REDIS_URL="redis://localhost:6379/0"
+```
 
-- Finish foundation with PostgreSQL/PostGIS migrations, organization permissions and React/TypeScript.
-- Add authorized network streams, uploads, recording and processing workers.
-- Evaluate crowd counting, motion and hazard models before risk fusion experiments.
-- Build officer review, GIS and verified citizen test notifications. No automated public warnings.
+Run `python -m celery -A worker:queue worker --pool=solo` in a separate terminal. Check via `python -c "from worker import preflight; print(preflight.delay().get(timeout=30))"`. The worker checks database revision and PostGIS availability. It does not process video yet.
+
+SESSION_KEY defaults to a random per-process signing key. Restarting ends sessions unless a persistent random key of 32+ characters is supplied. Use one localhost API process. Keep secrets and the database private. Do not expose publicly. Production needs HTTPS with HTTPS=1, restricted HOSTS, rate limits and deployment review.
+
+## Validation
+
+Run `python -m unittest`, `npm test --prefix portal` and the build above. CI additionally runs Playwright with a simulated camera, Redis and PostGIS. For optional AI runtime preparation install requirements-ai.txt in a separate environment and run `python preflight.py` to inspect Torch, CUDA and FFmpeg. GPU compatibility requires testing on the intended machine.
+
+See [requirements and validation plan](PLAN.md).

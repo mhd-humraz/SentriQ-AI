@@ -5,13 +5,32 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:17-3.5
+        env:
+          POSTGRES_PASSWORD: ci-only
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+    env:
+      DATABASE_URL: postgresql+psycopg://postgres:ci-only@localhost/postgres
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - run: pip install -r requirements.txt playwright
-      - run: python -m unittest && node --check web/console.js
+      - run: npm ci --prefix portal && npm run build --prefix portal
+      - run: python -m unittest && python -m alembic upgrade head
+      - run: |
+          python -m celery -A worker:queue worker --pool=solo &
+          python -c 'from worker import preflight; assert preflight.delay().get(timeout=30)["postgis"]'
       - run: python -m playwright install --with-deps chromium
       - run: |
           python -c 'import app; app.create_user("tester","temporary-ci-only","operator")'
