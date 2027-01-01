@@ -3,6 +3,10 @@ import { Activity, Square, Play } from "lucide-react";
 
 type Result = {
   model: string;
+  quality: string;
+  hazards:
+    null | { label: string; score: number; repeat: boolean; box: number[] }[];
+  captured: string;
   repeated_presence: boolean | null;
   count: number;
   heat: string;
@@ -19,6 +23,7 @@ type Result = {
   };
 };
 export function Analysis() {
+  const [evidence, save] = useState<Result[]>([]);
   const [running, start] = useState(false),
     [data, show] = useState<Result>(),
     [status, note] = useState(""),
@@ -27,6 +32,7 @@ export function Analysis() {
     const video = document.querySelector("video")!;
     const clear = () => {
       form.current?.reset();
+      save([]);
       start(false);
       show(undefined);
       note("");
@@ -99,6 +105,7 @@ export function Analysis() {
           { type: "application/octet-stream" },
         );
         previous = bytes;
+        const captured = new Date().toISOString();
         const r = await fetch(
           "/api/frames?width=" +
             canvas.width +
@@ -108,6 +115,10 @@ export function Analysis() {
             dt +
             "&dense=" +
             dense +
+            "&profile=" +
+            config.has("profile") +
+            "&hazards=" +
+            config.has("hazards") +
             (area ? "&area=" + area : ""),
           { method: "POST", body, signal: controller.signal },
         );
@@ -117,8 +128,23 @@ export function Analysis() {
           show(undefined);
           previous = undefined;
           note(result.detail || "Frame unavailable");
-          if (r.status !== 422 || dense) start(false);
+          if (r.status !== 422 || !String(result.detail).includes("contrast"))
+            start(false);
           return;
+        }
+        result.captured = captured;
+        if (
+          result.hazards?.length ||
+          (config.has("restricted") && result.repeated_presence)
+        ) {
+          save((old) =>
+            [
+              result,
+              ...old.filter(
+                (p) => Date.parse(captured) - Date.parse(p.captured) > 5000,
+              ),
+            ].slice(0, 5),
+          );
         }
         show(result);
         note("Sample · " + new Date().toLocaleTimeString());
@@ -162,6 +188,9 @@ export function Analysis() {
         }}
       >
         <fieldset hidden={running}>
+          <label className="mode">
+            <input type="checkbox" name="hazards" /> Fire, smoke & fall review
+          </label>
           <details>
             <summary>Region & calibration</summary>
             <p>
@@ -201,8 +230,12 @@ export function Analysis() {
               alerts are sent.
             </label>
             <label>
-              <input type="checkbox" name="dense" /> CSRNet Lite · unvalidated,
-              may count empty scenes
+              <input type="checkbox" name="dense" /> CSRNet Lite · experimental
+              dense mode with pose cross-check
+            </label>
+            <label>
+              <input type="checkbox" name="profile" /> Shanghai B pilot
+              calibration · dense mode only. Unverified for other venues.
             </label>
           </details>
         </fieldset>
@@ -219,6 +252,32 @@ export function Analysis() {
         </button>
       </form>
       <p role="status">{status}</p>
+      {evidence.length > 0 && (
+        <details className="evidence">
+          <summary>Review snapshots ({evidence.length})</summary>
+          <p>
+            Five recent samples at most. Switching sources clears them. Save
+            only authorized frames.
+          </p>
+          {evidence.map((item) => (
+            <div key={item.captured}>
+              <img
+                src={"data:image/jpeg;base64," + item.heat}
+                alt="Review snapshot"
+              />
+              <a
+                download={"review-" + Date.parse(item.captured) + ".jpg"}
+                href={"data:image/jpeg;base64," + item.heat}
+              >
+                {new Date(item.captured).toLocaleTimeString()} ·{" "}
+                {item.hazards?.map((h) => h.label).join(", ") ||
+                  "Restricted region"}{" "}
+                ↓
+              </a>
+            </div>
+          ))}
+        </details>
+      )}
       {data && (
         <div id="result">
           {form.current?.querySelector<HTMLInputElement>("[name=restricted]")
@@ -236,6 +295,30 @@ export function Analysis() {
                   : "No repeated match in these frames"}
             </div>
           )}
+          <div className="reviewbar">
+            <b>{data.model}</b>
+            <span>{data.quality}</span>
+          </div>
+          {data.hazards && (
+            <div className="signals">
+              <b>Hazard review</b>
+              {data.hazards.length === 0 ? (
+                <p>No candidates in this sample. Coverage is limited.</p>
+              ) : (
+                data.hazards.map((h, i) => (
+                  <p key={i}>
+                    {h.label} · {Math.round(h.score * 100)}% detector score ·{" "}
+                    {h.repeat
+                      ? "Repeated"
+                      : h.label === "possible fall"
+                        ? "Posture change"
+                        : "Single frame"}
+                  </p>
+                ))
+              )}
+              <small>MANUAL REVIEW ONLY</small>
+            </div>
+          )}
           <img
             src={"data:image/jpeg;base64," + data.heat}
             alt="Relative concentration and vertical crossing line"
@@ -250,7 +333,7 @@ export function Analysis() {
               ["Motion", m ? m.speed + " px/s" : null],
               ["Direction", m?.direction],
               ["Right / left", m ? m.incoming + " / " + m.outgoing : null],
-              ["Δ HOG / s", m?.growth],
+              ["Δ boxes / s", m?.growth],
             ].map(([label, value]) => (
               <div key={label}>
                 {label}

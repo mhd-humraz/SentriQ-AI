@@ -10,7 +10,7 @@ export function Library({ write }: { write: boolean }) {
     [busy, lock] = useState(false);
   const [report, show] = useState<{
     id: string;
-    points: { seconds: number; detections: number }[];
+    points: { seconds: number; detections: number; model: string }[];
   }>();
   async function analyze(c: Clip) {
     lock(true);
@@ -117,7 +117,9 @@ export function Library({ write }: { write: boolean }) {
           )}
           {report?.id === c.id && (
             <div className="report">
-              <b>Experimental · HOG pedestrian detections</b>
+              <b>
+                Experimental · {report.points[0]?.model} pedestrian detections
+              </b>
               <p>
                 One frame per second, up to 12 seconds. Detections can miss
                 people or include objects. These are not unique counts or safety

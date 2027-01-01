@@ -1,3 +1,4 @@
+import os
 from playwright.sync_api import sync_playwright
 
 with sync_playwright() as p:
@@ -27,6 +28,9 @@ with sync_playwright() as p:
     t.wait_for_selector('#state:text-is("CAMERA")')
     t.click(".analysis summary")
     t.check("[name=restricted]")
+    if os.getenv("TEST_MODELS"):
+        t.check("[name=hazards]")
+        t.check("[name=dense]")
     t.fill("[name=area]", "50")
     t.click("#sample")
     t.wait_for_selector(".restriction")

@@ -1,0 +1,29 @@
+# Diagnostic evaluation · January 2027
+
+These small local checks measure specific samples. They do not establish real-world reliability, generalization or suitability for emergency use. No dataset files are distributed here.
+
+| Evaluation | Earlier method | Revised method |
+|---|---:|---:|
+| COCO128 person count MAE | 1.952 HOG | 1.016 pose |
+| COCO128 person count RMSE | 3.916 | 2.613 |
+| False boxes across 65 images without person labels | 7 | 2 |
+| ShanghaiTech B count MAE | 65.33 raw CSRNet Lite | 39.08 pilot correction |
+| ShanghaiTech B count RMSE | 87.53 | 48.45 |
+
+**Sparse scenes.** [COCO128](https://github.com/ultralytics/assets/releases/download/v0.0.0/coco128.zip) contains training images. We used 126 images with matching labels and supported dimensions. Class zero provided 254 person boxes. HOG found 22 boxes overall and pose found 130. Count agreement is not localization accuracy. Training overlap is likely. Severe undercounting remains possible. The original empty FFmpeg testsrc2 frame at 320×240 yielded 21.6 from raw CSRNet Lite. Pose detected zero and the new guard returned zero. The guard may also suppress a real crowd when people are heavily occluded.
+
+**Dense scenes.** First 20 rows of the [ShanghaiTech B](https://huggingface.co/datasets/KTAEHWA/shanghaitech-crowd-counting) training split fitted a line from raw density sums rounded to tenths to ground truth. The first 20 test rows were examined separately. The fitted slope is 2.3990041152 and intercept −18.9587996291. Clamp below zero. All 20 test images passed the three-box gate. Scores above round to tenths before error computation. Test predictions were inspected during development. These diagnostics are exploratory and need independent replication. Benchmark values exclude any inference latency.
+
+**Fire and smoke.** From [D-Fire](https://huggingface.co/datasets/badsaarow/d-fire) test shard 00000, the first 12 each of empty, smoke-only and fire-only label sets were used. Smoke was detected on 8/12 smoke-only images, fire on 12/12 fire-only images. Two fire-only images also yielded smoke candidates. Neither class was detected on the 12 negatives. These are image-level results. They do not measure temporal confirmation, localization or false alarms per hour. The model was trained on D-Fire. Fall and restricted-region rules have synthetic tests only.
+
+## Reproduction
+
+Install project requirements, download models as in README, and install pyarrow separately for Parquet input. Supply authorized local copies. Run each check separately.
+
+```sh
+python benchmark.py --coco /path/to/coco128
+python benchmark.py --dense train_B.parquet test_B.parquet
+python benchmark.py --fire test-00000-of-00003.parquet
+```
+
+The benchmark script reports unrounded adjusted metrics. See the table for the portal precision. Full split evaluation, local camera calibration, independent video validation, hazard lead times and annotated falls remain outstanding.

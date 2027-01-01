@@ -7,3 +7,10 @@ dist/
 recordings/
 *.mp4
 *.webm
+
+models/
+*.onnx
+*.parquet
+*.avi
+*.mov
+celerybeat-schedule*

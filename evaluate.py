@@ -35,7 +35,7 @@ def evaluate(manifest, dense=False):
     if not errors:
         raise ValueError("No usable test samples")
     return dict(
-        model="CSRNet Lite" if dense else "HOG",
+        model="CSRNet Lite with pose guard" if dense else result["model"],
         scenes=len(scenes),
         accepted=len(errors),
         rejected=rejected,

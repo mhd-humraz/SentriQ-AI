@@ -233,6 +233,8 @@ def attach(app, engine, identity, operator, audit):
         dt: float = 1,
         area: float | None = None,
         dense: bool = False,
+        hazards: bool = False,
+        profile: bool = False,
         user=Depends(operator),
     ):
         import numpy as np
@@ -270,6 +272,8 @@ def attach(app, engine, identity, operator, audit):
                     dt,
                     area,
                     dense,
+                    hazards,
+                    profile,
                 )
         except ValueError as exc:
             raise HTTPException(422, str(exc))

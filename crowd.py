@@ -3,6 +3,7 @@
 import base64, hashlib, os
 from pathlib import Path
 from functools import lru_cache
+import detectors
 import cv2
 import numpy as np
 
@@ -86,40 +87,92 @@ def motion(a, b, dt):
     )
 
 
-def inspect_frame(frame, previous=None, dt=1, area=None, dense=False):
+def inspect_frame(
+    frame, previous=None, dt=1, area=None, dense=False, hazards=False, profile=False
+):
     h, w = frame.shape[:2]
     if h < 128 or w < 64:
         raise ValueError("Use a larger region")
     gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
     if gray.std() < 8 or gray.mean() < 18 or gray.mean() > 240:
         raise ValueError("Insufficient contrast or lighting. Count unavailable.")
-    points = people(frame)
+    pose = detectors.available("pose")
+    if hazards and (not pose or not detectors.available("fire")):
+        raise ValueError("Hazard models missing. Run python detectors.py and restart.")
+    comparable = (
+        previous is not None and previous.shape == frame.shape and 0.02 <= dt <= 3
+    )
+    if comparable:
+        prior_gray = cv2.cvtColor(previous, cv2.COLOR_BGR2GRAY)
+        comparable = prior_gray.std() >= 8 and 18 <= prior_gray.mean() <= 240
+    persons = detectors.detect(frame) if pose else []
+    earlier = detectors.detect(previous) if pose and comparable else []
+    points = list(map(detectors.center, persons)) if pose else people(frame)
+    prior = (
+        list(map(detectors.center, earlier))
+        if pose
+        else people(previous) if comparable else []
+    )
+    signals = None
+    if hazards:
+        signals = detectors.review(
+            persons + detectors.detect(frame, "fire"),
+            earlier + (detectors.detect(previous, "fire") if comparable else []),
+        )
+
     heat = np.zeros((h, w), np.float32)
     for x, y in points:
         heat[y, x] += 1
     heat = cv2.GaussianBlur(heat, (0, 0), max(5, w / 32))
     count = len(points)
-    if dense:
+    mode = "YOLOv8n pose" if pose else "HOG"
+    if dense and not pose:
+        raise ValueError(
+            "Dense analysis needs the pose cross-check. Run python detectors.py"
+        )
+    if dense and len(points) >= 3:
+        mode = "CSRNet Lite"
         heat = density(frame)
         count = round(float(heat.sum()), 1)
+        if profile:
+            count = round(max(0, count * 2.399004115216968 - 18.95879962907257), 1)
+            mode = "CSRNet Lite · Shanghai B pilot"
         heat = cv2.resize(heat, (w, h))
     intensity = (heat / max(float(heat.max()), 1e-8) * 255).astype(np.uint8)
     overlay = cv2.applyColorMap(intensity, cv2.COLORMAP_TURBO)
     canvas = cv2.addWeighted(frame, 0.48, overlay, 0.52, 0)
     canvas[intensity < 15] = frame[intensity < 15]
     cv2.line(canvas, (w // 2, 0), (w // 2, h - 1), (220, 240, 240), 1)
+    for signal in signals or []:
+        x, y, r, b = signal["box"]
+        cv2.rectangle(canvas, (x, y), (r, b), (0, 160, 255), 2)
+        cv2.putText(
+            canvas,
+            signal["label"],
+            (x, max(14, y - 4)),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.45,
+            (0, 190, 255),
+            1,
+        )
     jpg = cv2.imencode(".jpg", canvas, [cv2.IMWRITE_JPEG_QUALITY, 76])[1]
     result = dict(
         count=count,
         per_m2=round(count / area, 3) if area else None,
         heat=base64.b64encode(jpg).decode(),
-        model="CSRNet Lite" if dense else "HOG",
+        model=mode,
+        hazards=signals,
+        quality=(
+            "Sparse fallback · dense estimate suppressed"
+            if dense and len(points) < 3
+            else "Experimental · review the image"
+        ),
         motion=None,
         repeated_presence=None,
     )
-    if previous is not None and previous.shape == frame.shape and 0.02 <= dt <= 3:
+    if comparable:
         stats = motion(cv2.cvtColor(previous, cv2.COLOR_BGR2GRAY), gray, dt)
-        prior = people(previous)
+
         result["repeated_presence"] = any(
             np.hypot(x - a, y - b) <= 60 for x, y in points for a, b in prior
         )

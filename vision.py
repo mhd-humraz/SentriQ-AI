@@ -1,6 +1,6 @@
 """Small CPU baseline for sparse scenes. No tracking or identity data."""
 
-import cv2
+import cv2, detectors
 
 
 def sample(path):
@@ -28,8 +28,17 @@ def sample(path):
             boxes, _ = detector.detectMultiScale(
                 image, winStride=(8, 8), padding=(8, 8), scale=1.08
             )
+            count = len(boxes)
+            model = "HOG"
+            if detectors.available("pose"):
+                count = len(detectors.detect(image))
+                model = "YOLOv8n pose"
             observations.append(
-                {"seconds": round(frame_index / fps, 2), "detections": len(boxes)}
+                {
+                    "seconds": round(frame_index / fps, 2),
+                    "detections": count,
+                    "model": model,
+                }
             )
     finally:
         reader.release()

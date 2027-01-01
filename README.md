@@ -62,7 +62,7 @@ This is a trusted local pilot. Use an isolated media processor and storage quota
 
 ## Phase 3 experiment
 
-Upload an authorized video and choose **Sample pedestrians**. This runs the OpenCV 4 HOG linear SVM on one frame per second for up to 12 seconds, returning the number of candidate boxes per sampled frame. It runs on CPU without downloading weights. No face templates, identities or tracking data are generated. Samples are displayed in the current browser session only.
+Upload an authorized video and choose **Sample pedestrians**. This uses the installed pose detector or OpenCV HOG fallback on one frame per second for up to 12 seconds, returning the number of candidate boxes per sampled frame. It runs on CPU without downloading weights. No face templates, identities or tracking data are generated. Samples are displayed in the current browser session only.
 
 This detector is a sparse-scene baseline. Occlusion, camera angle, low resolution and dense scenes can cause large errors. A zero does not establish that a scene is empty. The tests use synthetic video to verify the pipeline. Accuracy, live crowd counting, density maps and risk prediction remain unevaluated.
 
@@ -72,12 +72,27 @@ For HTTP sources use a streamable format. For MP4 on servers without byte-range 
 
 After connecting an authorized camera or playing a clip, an operator can choose **Analyze source**. This explicitly sends reduced RGB samples to the same API. Local playback alone sends no frames. There is no frame archive for this endpoint. Stop analysis or disconnect to end sampling.
 
-For fixed cameras set crop percentages and optionally enter the surveyed ground area of that exact rectangle in square metres. This is manual area calibration only. It does not reconstruct perspective, depth or ground speed. The area must be rechecked when the view changes. The relative heatmap is normalized separately for every frame. Farneback optical flow gives 90th percentile image speed and dominant direction. Matching HOG centers across the vertical line approximates crossings, without tracking identities. HOG change is detections per second. Motion metrics are withheld across gaps over three seconds. Rapid flow, conflicting directions and clustered low-motion detections are heuristic review flags. They have no validated safety thresholds.
+For fixed cameras set crop percentages and optionally enter the surveyed ground area of that exact rectangle in square metres. This is manual area calibration only. It does not reconstruct perspective, depth or ground speed. The area must be rechecked when the view changes. The relative heatmap is normalized separately for every frame. Farneback optical flow gives 90th percentile image speed and dominant direction. Matching detection centers across the vertical line approximates crossings, without tracking identities. Box count change is detections per second. Motion metrics are withheld across gaps over three seconds. Rapid flow, conflicting directions and clustered low-motion detections are heuristic review flags. They have no validated safety thresholds.
 
-Optional model: [CSRNet Lite by Muhammad Asif Khan](https://huggingface.co/muasifk/CSRNet_lite), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Run `python crowd.py` to fetch the pinned ONNX artifact with SHA-256 verification, then enable CSRNet Lite in Region & calibration. No weights are bundled. The adapter assumes ImageNet RGB normalization, stretches to 1024×768 and sums nonnegative map values. Preprocessing and count scale are unverified. A synthetic FFmpeg test pattern with no people returned 21.6. Do not rely on this model for occupancy or alerts.
+Optional model: [CSRNet Lite by Muhammad Asif Khan](https://huggingface.co/muasifk/CSRNet_lite), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Run `python detectors.py` and `python crowd.py` to fetch the pinned ONNX artifact with SHA-256 verification, then enable CSRNet Lite in Region & calibration. No weights are bundled. The adapter assumes ImageNet RGB normalization, stretches to 1024×768 and sums nonnegative map values. Preprocessing and count scale are unverified. The original adapter produced 21.6 on an empty synthetic pattern. Dense mode now falls back to pose detections below three person boxes. Do not rely on this model for occupancy or alerts.
 
 For labeled still images held out by scene, prepare a CSV headed image,count,scene with paths relative to the CSV. Run `python evaluate.py heldout.csv` and repeat with `--dense`. Compare accepted counts, rejections, MAE and RMSE. These are evaluation tools. No benchmark dataset or campus accuracy result is included.
 
 ## Phase 4 pilot
 
-Enable restricted-region review under Region & calibration. The selected rectangle is the monitored area. Two comparable frames with HOG centers within 60 analysis pixels produce an internal review indication. This does not prove an entry, track identity or notify anyone. Reconfigure the region when changing sources. Fire, smoke and fall detection remain future work.
+Enable restricted-region review under Region & calibration. The selected rectangle is the monitored area. Two comparable frames with detection centers within 60 analysis pixels produce an internal review indication. This does not prove an entry, track identity or notify anyone. Reconfigure the region when changing sources. See below for experimental hazard review.
+
+### Optional detection models and evidence
+
+Before starting the server, review the model terms linked below. Use these commands from your activated Python environment. The commands fetch version-pinned weights and verify their SHA-256 digests. No model weights, datasets or camera images are included in Git.
+
+```powershell
+python detectors.py
+python crowd.py
+```
+
+- [Xenova YOLOv8n pose](https://huggingface.co/Xenova/yolov8n-pose) and [tanzfisch fire/smoke ONNX export](https://huggingface.co/tanzfisch/fire-smoke-yolov8n-onnx) are labeled AGPL-3.0 by their publishers. The latter is an export of rabahdev/fire-smoke-yolov8n. MODEL_DIR defaults to models. CSR_MODEL independently defaults to models/CSRNet_lite.onnx.
+- Pose weights enable person boxes in place of HOG. Dense mode is optional. Its Shanghai B calibration is an additional opt-in intended only for reproducing the pilot. It can introduce large errors outside the sample. See [validation notes](VALIDATION.md).
+- Select **Fire, smoke & fall review** before **Analyze source**. The server processes the selected crop. Fire and smoke use a 0.50 score threshold. Two boxes of the same type overlapping above 0.15 IoU register as repeated. Confidence scores are detector scores, not probabilities of an incident.
+- Possible falls require a change from upright to horizontal torso geometry with overlapping boxes and downward center movement. This is a heuristic. Sitting, camera motion and occlusion may mislead it. A fall between sampled frames may be missed.
+- The browser keeps up to five recent review frames in memory, replacing closely spaced candidates. Downloading a snapshot creates a local JPEG containing the heatmap and candidate annotations. Source changes clear the in-memory list. Downloads must be handled privately. No emergency dispatch or public notification is connected.

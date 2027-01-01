@@ -491,3 +491,45 @@ main > [role="alert"]:not(:empty) {
   background: #392914;
   border-left: 4px solid #f6ba4d;
 }
+.mode,
+.reviewbar,
+.signals,
+.evidence {
+  background: #0a1726;
+  border: 1px solid #29405b;
+  padding: 14px;
+  border-radius: 12px;
+  margin: 12px 0;
+}
+.reviewbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.reviewbar span {
+  font-size: 13px;
+  color: #a0c5d7;
+}
+.signals p {
+  color: #ffd38e;
+}
+.evidence div {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin: 12px 0;
+  flex-wrap: wrap;
+}
+.evidence a {
+  color: #79e1d0;
+  overflow-wrap: anywhere;
+}
+.analysis .evidence img {
+  width: 104px;
+}
+.mode input {
+  accent-color: #68ead1;
+  margin: 0 8px 0 0;
+}
