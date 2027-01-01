@@ -235,6 +235,8 @@ def attach(app, engine, identity, operator, audit):
         dense: bool = False,
         hazards: bool = False,
         profile: bool = False,
+        run: str | None = None,
+        restricted: bool = False,
         user=Depends(operator),
     ):
         import numpy as np
@@ -265,7 +267,7 @@ def attach(app, engine, identity, operator, audit):
             raise HTTPException(429, "Processor busy")
         try:
             async with slots:
-                return await asyncio.to_thread(
+                result = await asyncio.to_thread(
                     inspect_frame,
                     frames[-1],
                     frames[0] if len(frames) == 2 else None,
@@ -275,5 +277,15 @@ def attach(app, engine, identity, operator, audit):
                     hazards,
                     profile,
                 )
+                from intelligence import index
+
+                result["index"] = index(result)
+                if run:
+                    from history import record
+
+                    await asyncio.to_thread(
+                        record, engine(), user, run, result, restricted
+                    )
+                return result
         except ValueError as exc:
             raise HTTPException(422, str(exc))

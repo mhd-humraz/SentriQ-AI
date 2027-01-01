@@ -324,6 +324,9 @@ def drop_zone(zone_id: int, user=Depends(operator)):
 from media import attach
 
 attach(app, lambda: engine, identity, operator, audit)
+from history import attach as attach_history
+
+attach_history(app, lambda: engine, identity, operator, audit)
 
 if Path("portal/dist/index.html").exists():
     app.mount("/", StaticFiles(directory="portal/dist", html=True))

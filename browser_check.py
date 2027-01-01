@@ -32,11 +32,14 @@ with sync_playwright() as p:
         t.check("[name=hazards]")
         t.check("[name=dense]")
     t.fill("[name=area]", "50")
+    t.check("[name=history]")
+    t.fill("[name=sessionLabel]", "Browser demo")
     t.click("#sample")
     t.wait_for_selector(".restriction")
     t.wait_for_selector("#result section.restriction")
     t.wait_for_selector("#result img")
     t.wait_for_selector("#result .measures strong")
+    t.wait_for_selector(".score-panel")
     t.click("#sample")
     print(t.inner_text("#state"), t.inner_text("#message"))
     t.once("dialog", lambda dialog: dialog.accept())
@@ -66,6 +69,12 @@ with sync_playwright() as p:
         t.wait_for_selector('#state:text-is("NETWORK")', timeout=25000)
         print("Network camera passed")
         t.click("#stop")
+    t.click("#history .bar button")
+    t.wait_for_selector(
+        '#history select option:has-text("Browser demo")', state="attached"
+    )
+    t.select_option("#history select", index=1)
+    t.wait_for_selector("#history .trend")
     t.set_viewport_size(dict(width=375, height=812))
     assert t.evaluate("document.body.scrollWidth") <= 375
     t.click("#exit")

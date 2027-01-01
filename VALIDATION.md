@@ -27,3 +27,7 @@ python benchmark.py --fire test-00000-of-00003.parquet
 ```
 
 The benchmark script reports unrounded adjusted metrics. See the table for the portal precision. Full split evaluation, local camera calibration, independent video validation, hazard lead times and annotated falls remain outstanding.
+
+## Phase 5 implementation checks
+
+The deterministic forecast test uses 80 synthetic points at five-second intervals, increasing by 0.5 per step. At 1, 3 and 5 minutes, the rolling-origin linear forecast MAE was 0 for 56, 32 and 8 eligible origins, compared with persistence MAE of 6, 18 and 30. This deliberately linear fixture checks calculation and evaluation logic. It provides no evidence of superiority on real crowd sequences. Missing inputs, time gaps, model changes and stale data are tested for forecast suppression. The new labeled review comparison CLI requires independent incident annotations before meaningful precision/recall can be reported.

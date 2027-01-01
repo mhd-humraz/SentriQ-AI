@@ -104,7 +104,7 @@ class ConsoleTests(unittest.TestCase):
         import os
 
         with patch.dict(os.environ, DATABASE_URL=str(app.engine.url)):
-            self.assertEqual(preflight.run()["migration"], "002")
+            self.assertEqual(preflight.run()["migration"], "003")
 
     def test_geography(self):
         self.login("operator")
@@ -184,3 +184,70 @@ class ConsoleTests(unittest.TestCase):
         self.assertEqual(send(bytes(160 * 128 * 3)).status_code, 422)
         self.assertEqual(send(bytes(160 * 128 * 7)).status_code, 413)
         self.assertEqual(send(bytes(range(256)) * 240).status_code, 200)
+
+    def test_history(self):
+        from unittest.mock import patch
+        from history import record, purge
+        import history, time
+
+        self.login("operator")
+        key = self.client.post(
+            "/api/runs", json={"label": "Gate", "kind": "live"}
+        ).json()["id"]
+        user = dict(org="Default", name="test", role="operator")
+        sample = dict(
+            model="HOG",
+            count=3,
+            per_m2=1,
+            motion=dict(
+                speed=5, growth=1, conflict=False, rapid=False, bottleneck=True
+            ),
+            hazards=[dict(label="fire", repeat=True)],
+            review=dict(
+                combined=True, reasons=["Repeated fire", "Possible bottleneck"]
+            ),
+            repeated_presence=True,
+        )
+        record(app.engine, user, key, sample, True)
+        with patch.object(history.time, "time", return_value=time.time() + 2):
+            record(app.engine, user, key, sample, True)
+        result = self.client.get("/api/runs/" + key).json()
+        self.assertEqual(len(result["points"]), 2)
+        self.assertEqual(len(result["incidents"]), 3)
+        self.assertNotIn("heat", result["points"][0]["payload"])
+        i = result["incidents"][0]
+        route = "/api/incidents/" + i["id"]
+        decision = dict(status="confirmed", note="Test observation", version=1)
+        self.assertEqual(self.client.patch(route, json=decision).status_code, 200)
+        self.assertEqual(self.client.patch(route, json=decision).status_code, 409)
+        app.create_user("peer", "example-only-pass", "operator", "Other")
+        self.client.post(
+            "/api/login", json=dict(name="peer", password="example-only-pass")
+        )
+        self.assertEqual(self.client.get("/api/runs").json(), [])
+        self.assertEqual(self.client.get("/api/runs/" + key).status_code, 404)
+        self.assertEqual(self.client.patch(route, json=decision).status_code, 404)
+        with patch.object(history, "TTL", -1):
+            purge(app.engine)
+        with app.engine.connect() as db:
+            for table in ("runs", "observations", "incidents"):
+                self.assertEqual(
+                    db.execute(app.text("SELECT count(*) FROM " + table)).scalar(), 0
+                )
+
+    def test_history_frame_endpoint(self):
+        self.login("operator")
+        run = self.client.post(
+            "/api/runs", json=dict(label="Demo", kind="replay")
+        ).json()["id"]
+        payload = bytes(range(256)) * 240
+        result = self.client.post(
+            "/api/frames?width=160&height=128&run=" + run,
+            content=payload,
+            headers={"Content-Type": "application/octet-stream"},
+        )
+        self.assertEqual(result.status_code, 200)
+        detail = self.client.get("/api/runs/" + run).json()
+        self.assertEqual(len(detail["points"]), 1)
+        self.assertEqual(detail["forecast"], [])
+        self.assertIsNone(detail["points"][0]["score"])

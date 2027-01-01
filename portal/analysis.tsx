@@ -3,6 +3,12 @@ import { Activity, Square, Play } from "lucide-react";
 
 type Result = {
   model: string;
+  index: {
+    score: number | null;
+    coverage: number;
+    parts: Record<string, number | null>;
+    method: string;
+  };
   quality: string;
   review: {
     combined: boolean;
@@ -58,6 +64,37 @@ export function Analysis() {
       last = -1,
       timer: number;
     const controller = new AbortController();
+    let run: string | undefined;
+    async function initialize() {
+      if (config.has("history")) {
+        try {
+          const response = await fetch("/api/runs", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              label:
+                String(config.get("sessionLabel")).trim() || "Camera review",
+              kind:
+                document.querySelector("#state")?.textContent === "CAMERA" ||
+                document.querySelector("#state")?.textContent === "NETWORK"
+                  ? "live"
+                  : "replay",
+            }),
+            signal: controller.signal,
+          });
+          const value = await response.json();
+          if (!response.ok) throw Error(value.detail);
+          run = value.id;
+        } catch (e) {
+          if (!controller.signal.aborted) {
+            note((e as Error).message);
+            start(false);
+          }
+          return;
+        }
+      }
+      if (!controller.signal.aborted) tick();
+    }
     async function tick() {
       try {
         if (
@@ -125,7 +162,10 @@ export function Analysis() {
             config.has("profile") +
             "&hazards=" +
             config.has("hazards") +
-            (area ? "&area=" + area : ""),
+            (area ? "&area=" + area : "") +
+            (run ? "&run=" + run : "") +
+            "&restricted=" +
+            config.has("restricted"),
           { method: "POST", body, signal: controller.signal },
         );
         const result = await r.json();
@@ -164,7 +204,7 @@ export function Analysis() {
         if (!controller.signal.aborted) timer = window.setTimeout(tick, 650);
       }
     }
-    tick();
+    initialize();
     return () => {
       controller.abort();
       clearTimeout(timer);
@@ -196,6 +236,18 @@ export function Analysis() {
         <fieldset hidden={running}>
           <label className="mode">
             <input type="checkbox" name="hazards" /> Fire, smoke & fall review
+          </label>
+          <label className="mode">
+            <input type="checkbox" name="history" /> Retain aggregate metrics
+            for 24 hours and create internal review records
+          </label>
+          <label>
+            Session label
+            <input
+              name="sessionLabel"
+              maxLength={120}
+              placeholder="Optional event / camera name"
+            />
           </label>
           <details>
             <summary>Region & calibration</summary>
@@ -320,6 +372,26 @@ export function Analysis() {
             )}
             <small>{data.review.rule} · Experimental</small>
           </section>
+          <div className="score-panel">
+            <div className="bar">
+              <b>Experimental crowd index</b>
+              <strong>{data.index.score ?? "—"} / 100</strong>
+            </div>
+            <p>
+              Indicator coverage {data.index.coverage}% · Full coverage required
+            </p>
+            <div className="score-track">
+              <i style={{ width: (data.index.score ?? 0) + "%" }} />
+            </div>
+            <div className="score-parts">
+              {Object.entries(data.index.parts).map(([k, v]) => (
+                <span key={k}>
+                  {k} <b>{v ?? "—"}</b>
+                </span>
+              ))}
+            </div>
+            <p>Research weights and thresholds. No safety classification.</p>
+          </div>
           <div className="reviewbar">
             <b>{data.model}</b>
             <span>{data.quality}</span>

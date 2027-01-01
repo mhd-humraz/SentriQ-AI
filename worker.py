@@ -34,6 +34,9 @@ def cleanup():
     engine = create_engine(os.getenv("DATABASE_URL", "sqlite:///command.sqlite"))
     try:
         purge(engine)
+        from history import purge as purge_history
+
+        purge_history(engine)
     finally:
         engine.dispose()
 

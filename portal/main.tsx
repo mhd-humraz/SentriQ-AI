@@ -1,3 +1,4 @@
+import { History } from "./history";
 import { Analysis } from "./analysis";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
@@ -211,6 +212,7 @@ function App() {
               <a href="#monitor">Monitor</a>
               <a href="#library">Footage & feeds</a>
               <a href="#areas">Event zones</a>
+              <a href="#history">History & review</a>
             </nav>
             <section className="stats">
               {[
@@ -289,6 +291,7 @@ function App() {
               </aside>
             </div>
             <Library write={writable} />
+            <History write={writable} />
             <article className="shelf" id="areas">
               <b>
                 <MapPin /> Event zones

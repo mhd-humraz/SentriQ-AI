@@ -533,3 +533,129 @@ main > [role="alert"]:not(:empty) {
   accent-color: #68ead1;
   margin: 0 8px 0 0;
 }
+.score-panel,
+.incident {
+  padding: 16px;
+  border: 1px solid #2a4054;
+  background: #0a1726;
+  border-radius: 14px;
+  margin: 16px 0;
+}
+.score-panel strong {
+  font-size: 22px;
+  color: #98e6d5;
+}
+.score-track {
+  height: 8px;
+  background: #23364b;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.score-track i {
+  display: block;
+  height: 100%;
+  background: #66dec7;
+}
+.score-parts {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 12px;
+}
+.score-parts span {
+  text-transform: capitalize;
+  font-size: 12px;
+  color: #aec2d5;
+}
+.trend {
+  display: flex;
+  height: 120px;
+  gap: 2px;
+  align-items: stretch;
+  background: #081522;
+  border-radius: 12px;
+  padding: 12px;
+  overflow: hidden;
+  margin: 16px 0;
+}
+.trend > div {
+  flex: 1;
+  min-width: 2px;
+  display: flex;
+  align-items: end;
+}
+.trend i {
+  display: block;
+  background: #5de0c8;
+  width: 100%;
+  border-radius: 3px;
+}
+.trend .unknown i {
+  background: repeating-linear-gradient(
+    45deg,
+    #233547 0px,
+    #233547 3px,
+    #101d2d 3px,
+    #101d2d 6px
+  );
+}
+.forecast {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin: 14px 0;
+}
+.forecast div {
+  display: grid;
+  gap: 6px;
+  background: #0a1726;
+  border-radius: 12px;
+  padding: 12px;
+}
+.forecast strong {
+  font-size: 24px;
+  color: #e9fffa;
+}
+.forecast span {
+  font-size: 12px;
+  color: #aac0d3;
+}
+textarea {
+  font: inherit;
+  width: 100%;
+  background: #091522;
+  color: inherit;
+  border: 1px solid #34465c;
+  border-radius: 10px;
+  padding: 10px;
+}
+nav {
+  flex-wrap: wrap;
+}
+.trend-layout {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  align-items: stretch;
+  gap: 8px;
+  margin-top: 16px;
+}
+.trend-axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: #a9c1d1;
+  font-size: 11px;
+  padding: 7px 0;
+}
+.trend-layout .trend {
+  margin: 0;
+  background: linear-gradient(#22374b22 1px, transparent 1px), #081522;
+  background-size: 100% 50%;
+}
+.trend-time {
+  display: flex;
+  justify-content: space-between;
+  color: #a9c1d1;
+  font-size: 11px;
+  margin: 6px 0 0 38px;
+}

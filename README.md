@@ -97,6 +97,24 @@ python crowd.py
 - Possible falls require a change from upright to horizontal torso geometry with overlapping boxes and downward center movement. This is a heuristic. Sitting, camera motion and occlusion may mislead it. A fall between sampled frames may be missed.
 - The browser keeps up to five recent review frames in memory, replacing closely spaced candidates. Downloading a snapshot creates a local JPEG containing the heatmap and candidate annotations. Source changes clear the in-memory list. Downloads must be handled privately. No emergency dispatch or public notification is connected.
 
-## Phase 5 starting point
+## Phase 5 signal correlation
 
-The internal signal review lists distinct hazard and movement cues, missing inputs and a versioned rule. A repeated fire or smoke candidate, or a possible fall transition, together with a motion flag in the same frame pair triggers combined review. This is an experimental triage rule. It cannot establish causation or predict a disaster. Numerical risk scoring, time-series forecasting and public messaging are not enabled.
+The internal signal review lists distinct hazard and movement cues, missing inputs and a versioned rule. A repeated fire or smoke candidate, or a possible fall transition, together with a motion flag in the same frame pair triggers combined review. This is an experimental triage rule. It cannot establish causation or predict a disaster. Experimental numeric crowd scoring and time-series forecasting are described below. Public messaging remains disabled.
+
+### Aggregate session history and experimental forecasting
+
+Optional **Retain aggregate metrics** starts a new private analysis session. The current source state labels it live or replay. No images are stored by this feature. Review snapshots remain browser-local. The history stores model name, count, weighted indicators and hazard cues at most once per second, with a 24-hour session lifetime. Opening history or running the existing scheduled cleanup deletes expired sessions and incident records. Audit actions retain only metadata. Use a new session when changing source or calibration.
+
+The experimental crowd index uses the blueprint weights of 35 for density, 25 for motion, 20 for bottleneck, 10 for growth and 10 for conflict. The implementation divides density by 5 people/m², the image-motion percentile by 45 pixels/s and positive box growth by 3/s, clamping each normalized value to one. Bottleneck and conflict indicators are binary. These are unvalidated engineering assumptions, not operational crowd limits. Missing measured ground area or comparable frames suppresses the entire numeric index. Hazard co-occurrence remains a separate explainable review rule; detector scores are not probabilities.
+
+Open **History & review**, select a session and inspect recent samples. Only live sessions have forecasts. A contiguous same-model sequence with 12 or more complete samples spanning at least 60 seconds and no gaps longer than eight seconds is required. Predictions are clipped linear extrapolations over 1/3/5 minutes and compared with persistence. Stale sequences suppress forecasts. Fit residual RMSE is descriptive, not a confidence interval. Use only constant camera geometry and operator-supplied correct calibration. No automatic warnings or routing.
+
+A repeated fire/smoke cue, fall transition, combined signal or opted-in restricted-region cue creates one internal incident per type per analysis session. The reviewer confirms or dismisses with a required note. Repeated observations update pending records without duplicates. Reviews are audited and terminal for that session; start a new session for another occurrence. Confirming an observation does not publish an alert.
+
+Migration 003 adds aggregate history and incident tables. Back up the database before applying `python -m alembic upgrade head`.
+
+### Phase 5 evaluation
+
+Run `python evaluate_fusion.py labeled.jsonl` with independently reviewed JSONL rows containing `observation` (API response without the heat image) and boolean `positive` for the defined incident class. The CLI compares threshold-based, independent hazard and correlated detection rules, with unknown observations counted separately. Threshold 50 is a research parameter. Precision/recall are conditional on available observations. Run `python evaluate_fusion.py series.jsonl --forecast` with rows containing created (seconds), score and model from one steady, verified live session to compare rolling-origin forecast MAE.
+
+The synthetic trend test with 80 points at 5-second intervals and a rise of 0.5 per sample yielded linear MAE 0 and persistence MAE 6, 18, 30 at 1/3/5 minutes (56, 32, 8 scored origins). This tests code on a deliberately linear sequence. It is not predictive performance on a real crowd. Independent labeled hazard sequences and forecast validation remain outstanding.
