@@ -20,7 +20,17 @@ with sync_playwright() as p:
     t.click("#start")
     t.wait_for_selector('#state:text-is("CAMERA")')
     print(t.inner_text("#state"), t.inner_text("#message"))
+    t.once("dialog", lambda dialog: dialog.accept())
+    t.click("#record")
+    t.wait_for_timeout(1500)
+    with t.expect_download() as clip:
+        t.click("#record")
+    assert clip.value.path().stat().st_size > 0
     t.click("#stop")
+    t.set_input_files("#file", clip.value.path())
+    t.wait_for_selector('#state:text-is("LOCAL FILE")')
+    t.click("#stop")
+    print("Clip download and playback passed")
     t.set_viewport_size(dict(width=375, height=812))
     assert t.evaluate("document.body.scrollWidth") <= 375
     t.click("#exit")

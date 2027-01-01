@@ -25,6 +25,8 @@ Use the account command with a new organization to provision it. Usernames are u
 
 Connect a webcam and select DroidCam if exposed by its desktop client. Open video plays a browser-compatible file locally. Disconnect releases the stream. Labels do not bind devices. Use only authorized sources.
 
+In browsers with MediaRecorder, connect a camera and select **Record clip**. Confirm permission, then **Stop & save** before signing out. The console requests video only and ends recording automatically after about one minute. Downloads stay on the device. Store them privately and remove them after review.
+
 ## Infrastructure
 
 SQLite works for local review. For a fresh PostGIS workspace set PG_PASSWORD to a random URL-safe password and run `docker compose up -d`. Once ready, set the following in both PowerShell windows before migration, account setup, API and worker startup.

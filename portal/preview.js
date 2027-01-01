@@ -6,7 +6,62 @@ export function setup() {
     url,
     generation = 0;
 
+  let recorder, timer;
+  const record = $("#record");
+  function stopRecording() {
+    clearInterval(timer);
+    if (recorder?.state === "recording") recorder.stop();
+    record.textContent = "Record clip";
+    $("#duration").textContent = "Silent · 60 second limit";
+  }
+  record.onclick = () => {
+    if (recorder?.state === "recording") return stopRecording();
+    if (
+      !stream ||
+      !confirm(
+        "Only record authorized footage. Save a silent clip to this device?",
+      )
+    )
+      return;
+    try {
+      const chunks = [];
+      const active = new MediaRecorder(stream);
+      const started = Date.now();
+      recorder = active;
+      active.ondataavailable = (e) => {
+        if (e.data.size) chunks.push(e.data);
+      };
+      active.onstop = () => {
+        if (recorder === active) stopRecording();
+        if (!chunks.length || !video.isConnected) return;
+        const link = document.createElement("a");
+        const type = active.mimeType || chunks[0].type;
+        link.href = URL.createObjectURL(new Blob(chunks, { type }));
+        link.download =
+          "sentriq-" + started + (type.includes("mp4") ? ".mp4" : ".webm");
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+      };
+      active.onerror = () => {
+        $("#message").textContent =
+          "Recording interrupted. Check the downloaded clip.";
+      };
+      active.start(1000);
+      record.textContent = "Stop & save";
+      $("#duration").textContent = "● Recording";
+      timer = setInterval(() => {
+        const seconds = Math.floor((Date.now() - started) / 1000);
+        $("#duration").textContent = "● Recording · " + seconds + "s / 60s";
+        if (seconds >= 60) stopRecording();
+      }, 250);
+    } catch {
+      $("#message").textContent = "Recording unavailable in this browser.";
+    }
+  };
+
   function reset() {
+    stopRecording();
+    $("#capture").hidden = true;
     generation++;
     stream?.getTracks().forEach((track) => track.stop());
     stream = null;
@@ -60,6 +115,8 @@ export function setup() {
       video.hidden = false;
       $("#empty").hidden = true;
       await video.play();
+      if (generation === current && !file && window.MediaRecorder)
+        $("#capture").hidden = false;
       if (generation === current)
         $("#state").textContent = file ? "LOCAL FILE" : "CAMERA";
     } catch {

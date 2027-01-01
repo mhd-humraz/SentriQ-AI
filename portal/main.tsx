@@ -58,6 +58,12 @@ function Monitor() {
         </button>
       </div>
       <select hidden aria-label="Camera device" id="devices" />
+      <p hidden id="capture">
+        <button id="record">Record clip</button>{" "}
+        <span role="status" id="duration">
+          Silent · 60 second limit
+        </span>
+      </p>
       <p id="message" role="status" />
       <p>
         <LockKeyhole /> Local preview only · AI analysis unavailable
