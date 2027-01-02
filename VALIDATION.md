@@ -38,8 +38,16 @@ SQLite tests cover station association, stale observation suppression, alert lif
 
 ## Phase 7 starter checks
 
-Guest API tests verify disabled-by-default operation, consent, coordinate validation, language selection, in/out-of-zone distance, event and organization isolation, draft exclusion, expiry, cancellation, minimal response fields and no-store response headers. The mobile prototype is limited to on-demand checks with manual coordinates. Device GPS, push delivery, Android device acceptance, and independent translation review are pending.
+Guest API tests verify disabled-by-default operation, consent, coordinate validation, language selection, in/out-of-zone distance, event and organization isolation, draft exclusion, expiry, cancellation, minimal response fields and no-store response headers. The mobile prototype supports on-demand checks using manual coordinates or a one-time Android location request. GPS accuracy, push delivery, Android device acceptance and independent translation review remain pending.
 
 ### Episode comparison
 
 Run `python evaluate_fusion.py clips.jsonl --episodes` on independent, continuously sampled recordings. Each line must contain duration in seconds, onset in seconds (null for a confirmed negative clip) and ordered samples with at in seconds and observation as above. Include one incident per positive clip. Use a consistent pre-event window. The first detection in that window or later in the clip determines signed lead time. Negative lead means late detection. Unmatched positive clips count as misses. False alarms count rising edges on negative clips divided by total negative recording hours. Missing predictions do not reset an active alarm. Inspect unknown sample totals and recording coverage before comparing rates. Sparse sampling and long gaps can bias results.
+
+## Phase 8 acceptance run
+
+Run `python validate_release.py` from the repository root. The command reports each exit status and returns a failure if any required tool or check is missing. Run the isolated browser workflow in CI with a disposable admin account. Never point browser tests at a production workspace.
+
+For each language, record the Android version, device model, build commit and pass/fail for denied permission, approximate location, precise location, manual fallback, inside/outside targeting, expired drills, cancellation on recheck and consent withdrawal. Use a synthetic event, discard coordinates and verify server logs contain no request bodies. Confirm an unavailable feed never appears as an empty successful result.
+
+Before field acceptance, collect authorized held-out camera sequences, record hardware and model versions, measure throughput and report count error, incident misses, false alarms/hour and signed lead times by scene. Keep real safety decisions outside this prototype.

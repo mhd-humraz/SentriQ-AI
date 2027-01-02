@@ -1,3 +1,5 @@
+// Keep the SDK Material import for compatibility with earlier Flutter releases.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentriq_citizen/main.dart';
@@ -44,4 +46,32 @@ void main() {
     expect(find.text('Demo drill'), findsNothing);
     expect(tester.widget<FilledButton>(check).onPressed, isNull);
   });
+
+  for (final code in ['en', 'ml', 'hi']) {
+    testWidgets('zone results expire in $code', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 1200));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      String? language;
+      await tester.pumpWidget(CitizenApp(loader: (lat, lon, lang) async {
+        language = lang;
+        return [];
+      }));
+      if (code != 'en') {
+        await tester.tap(find.byType(DropdownButton<String>));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(code == 'ml' ? 'മലയാളം' : 'हिन्दी').last);
+        await tester.pumpAndSettle();
+      }
+      await tester.enterText(find.byType(TextField).first, '10');
+      await tester.enterText(find.byType(TextField).last, '76');
+      await tester.tap(find.byType(CheckboxListTile));
+      await tester.pump();
+      await tester.tap(find.text(copy[code]![7]));
+      await tester.pumpAndSettle();
+      expect(language, code);
+      expect(find.text(copy[code]![8]), findsOneWidget);
+      await tester.pump(const Duration(seconds: 31));
+      expect(find.text(copy[code]![8]), findsNothing);
+    });
+  }
 }

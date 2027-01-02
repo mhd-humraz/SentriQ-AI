@@ -1,6 +1,6 @@
 # SentriQ Citizen · Phase 7 prototype
 
-This guest app is for **controlled local drills only**. It uses manual latitude and longitude inputs, explicit consent per check and English, Malayalam and Hindi interface/message support. It neither polls in the background nor requests GPS permission. Results clear on consent withdrawal, input changes, or after 30 seconds; individual expired results are removed. Recheck to observe cancellation. No result is a safety guarantee.
+This guest app is for **controlled local drills only**. It supports one-time Android device location or manual coordinates, explicit consent per check and English, Malayalam and Hindi interface/message support. On Android 11+ the device location button requests permission and fills the form locally. Review coordinates before consenting. A timeout or denial leaves manual entry available. Approximate positions can put a user on the wrong side of a small zone boundary. Results clear on consent withdrawal, input changes, or after 30 seconds; individual expired results are removed. Recheck to observe cancellation. No result is a safety guarantee.
 
 ## Configure a local drill
 
@@ -16,16 +16,19 @@ Create an event zone and an explicitly labeled drill alert in Command. An admini
 
 ## Run Flutter
 
-Install Flutter, Android Studio and the Android SDK locally. From this directory, generate the Android wrapper if it is not present:
+Install Flutter, Android Studio and the Android SDK locally. Use Flutter 3.50.4 and run from this directory:
 
 ```sh
-flutter create --platforms=android --org com.sentriq --project-name sentriq_citizen .
-flutter pub get
+flutter pub get --enforce-lockfile
 flutter analyze
 flutter test
 flutter run --dart-define=SENTRIQ_API=https://your-authorized-drill-server.example
 ```
 
-Allow the Android INTERNET permission in the main manifest if the generated wrapper does not include it. For local emulator-only experiments, configure a debug-only network security exception, include 10.0.2.2 in the API HOSTS setting, and supply `--dart-define=SENTRIQ_API=http://10.0.2.2:8000 --dart-define=ALLOW_LOCAL_HTTP=true`. Do not enable cleartext in release builds. A physical device requires a reachable approved HTTPS endpoint.
+For local emulator-only experiments, configure a debug-only network security exception, include 10.0.2.2 in the API HOSTS setting, and supply `--dart-define=SENTRIQ_API=http://10.0.2.2:8000 --dart-define=ALLOW_LOCAL_HTTP=true`. Do not enable cleartext in release builds. A physical device requires a reachable approved HTTPS endpoint.
 
 There is no location tracking, emergency dispatch, public push notification, map guidance or automatic routing. The deployment must remain local or access-controlled until rate limiting, audited translations, device testing and privacy review are completed.
+
+## Dependency recovery
+
+If Dart encounters a TLS error while system curl can reach pub.dev, use Python 3.12 with PyYAML installed and run `python restore_cache.py`, then `flutter pub get --offline`. The helper verifies each new package archive against the checked-in lockfile before extraction. It only restores app packages. Flutter SDK artifacts and Android Gradle dependencies require their own caches. Keep TLS verification enabled. The debug APK is for controlled testing only.

@@ -2,7 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+// Keep the SDK Material import for compatibility with earlier Flutter releases.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 void main() => runApp(const CitizenApp());
 
@@ -129,6 +132,18 @@ const copy = {
   ],
 };
 
+const locationCopy = {
+  'en': [
+    'Use device location',
+    'Location unavailable. Enter coordinates manually.'
+  ],
+  'ml': [
+    'ഉപകരണത്തിന്റെ സ്ഥാനം ഉപയോഗിക്കുക',
+    'സ്ഥാനം ലഭ്യമല്ല. കോർഡിനേറ്റുകൾ നൽകുക.'
+  ],
+  'hi': ['डिवाइस का स्थान लें', 'स्थान उपलब्ध नहीं है। निर्देशांक दर्ज करें।'],
+};
+
 class DrillScreen extends StatefulWidget {
   const DrillScreen({super.key, required this.loader});
   final DrillLoader loader;
@@ -154,6 +169,33 @@ class _DrillScreenState extends State<DrillScreen> {
       error = null;
       busy = false;
     });
+  }
+
+  Future<void> locate() async {
+    clear();
+    final ticket = generation;
+    setState(() {
+      busy = true;
+      consent = false;
+    });
+    try {
+      final point = await const MethodChannel('sentriq/location')
+          .invokeListMethod<double>('once')
+          .timeout(const Duration(seconds: 22));
+      if (!mounted || ticket != generation) return;
+      if (point == null || point.length != 2)
+        throw StateError('Missing location');
+      lat.text = point.first.toStringAsFixed(6);
+      lon.text = point.last.toStringAsFixed(6);
+      setState(() => busy = false);
+    } catch (_) {
+      if (mounted && ticket == generation) {
+        setState(() {
+          busy = false;
+          error = 13;
+        });
+      }
+    }
   }
 
   Future<void> check() async {
@@ -226,7 +268,8 @@ class _DrillScreenState extends State<DrillScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
-          title: const Text('SentriQ / Citizen'),
+          title: const Text('SentriQ',
+              style: TextStyle(fontWeight: FontWeight.bold)),
           actions: [
             DropdownButton<String>(
               value: language,
@@ -258,15 +301,38 @@ class _DrillScreenState extends State<DrillScreen> {
                     color: Color(0xff42d3b3),
                   ),
                   const SizedBox(height: 12),
-                  Text(t[0], style: Theme.of(context).textTheme.headlineSmall),
+                  Text(t[0],
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.headlineSmall),
                   Text(
                     t[1],
+                    textAlign: TextAlign.center,
                     style: const TextStyle(
                       color: Color(0xffffbf6a),
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                   const SizedBox(height: 24),
+                  if (checked) ...[
+                    const SizedBox(height: 12),
+                    Text(t[11]),
+                    if (alerts.isEmpty)
+                      Padding(
+                          padding: const EdgeInsets.all(16), child: Text(t[8])),
+                    for (final alert in alerts)
+                      Card(
+                        child: ListTile(
+                          leading: const Icon(
+                            Icons.info_outline,
+                            color: Color(0xffffbf6a),
+                          ),
+                          title: Text(alert['message'] as String),
+                          subtitle: Text(
+                            '${t[1]}\n${alert['event']} / ${alert['zone']}',
+                          ),
+                        ),
+                      ),
+                  ],
                   Card(
                     child: Padding(
                       padding: const EdgeInsets.all(18),
@@ -283,7 +349,10 @@ class _DrillScreenState extends State<DrillScreen> {
                               Expanded(
                                 child: TextField(
                                   controller: lat,
-                                  onChanged: (_) => clear(),
+                                  onChanged: (_) {
+                                    clear();
+                                    setState(() => consent = false);
+                                  },
                                   keyboardType:
                                       const TextInputType.numberWithOptions(
                                     signed: true,
@@ -296,7 +365,10 @@ class _DrillScreenState extends State<DrillScreen> {
                               Expanded(
                                 child: TextField(
                                   controller: lon,
-                                  onChanged: (_) => clear(),
+                                  onChanged: (_) {
+                                    clear();
+                                    setState(() => consent = false);
+                                  },
                                   keyboardType:
                                       const TextInputType.numberWithOptions(
                                     signed: true,
@@ -306,6 +378,12 @@ class _DrillScreenState extends State<DrillScreen> {
                                 ),
                               ),
                             ],
+                          ),
+                          const SizedBox(height: 12),
+                          OutlinedButton.icon(
+                            icon: const Icon(Icons.my_location),
+                            onPressed: busy ? null : locate,
+                            label: Text(locationCopy[language]!.first),
                           ),
                           CheckboxListTile(
                             contentPadding: EdgeInsets.zero,
@@ -340,7 +418,9 @@ class _DrillScreenState extends State<DrillScreen> {
                           ),
                           if (error != null)
                             Text(
-                              t[error!],
+                              error == 13
+                                  ? locationCopy[language]!.last
+                                  : t[error!],
                               style: TextStyle(
                                 color: Theme.of(context).colorScheme.error,
                               ),
@@ -349,26 +429,6 @@ class _DrillScreenState extends State<DrillScreen> {
                       ),
                     ),
                   ),
-                  if (checked) ...[
-                    const SizedBox(height: 12),
-                    Text(t[11]),
-                    if (alerts.isEmpty)
-                      Padding(
-                          padding: const EdgeInsets.all(16), child: Text(t[8])),
-                    for (final alert in alerts)
-                      Card(
-                        child: ListTile(
-                          leading: const Icon(
-                            Icons.info_outline,
-                            color: Color(0xffffbf6a),
-                          ),
-                          title: Text(alert['message'] as String),
-                          subtitle: Text(
-                            '${t[1]}\n${alert['event']} / ${alert['zone']}',
-                          ),
-                        ),
-                      ),
-                  ],
                 ],
               ),
             ),
