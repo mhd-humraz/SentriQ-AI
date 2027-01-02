@@ -14,6 +14,8 @@ def validate(client, topic, api, server=None):
     if not isinstance(client, dict) or "private_key" in client or "type" in client:
         raise ValueError("Expected Android google-services.json only")
     project = client.get("project_info", {}).get("project_id")
+    if project != "sentriq-ai":
+        raise ValueError("Use the registered sentriq-ai Firebase project")
     if not project or not any(
         c.get("client_info", {}).get("android_client_info", {}).get("package_name") == PACKAGE
         and c.get("client_info", {}).get("mobilesdk_app_id")

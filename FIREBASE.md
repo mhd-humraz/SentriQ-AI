@@ -63,3 +63,9 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 4. Follow section 4 to test publication and cancellation. Keep the USB cable connected. The forwarded port can also be used by other apps on the test phone. When finished run `& $adb reverse --remove tcp:8000` and disable USB debugging. For untethered use, rebuild with a phone-reachable HTTPS origin.
 
 [Android port forwarding documentation](https://developer.android.com/develop/ui/views/layout/webapps/access-local-server)
+
+## Registered project and manual USB build
+
+Firebase project `sentriq-ai` has Android app **SentriQ Citizen** registered with package `com.sentriq.sentriq_citizen`. Cloud Messaging API v1 was enabled in the console. Use [Project settings](https://console.firebase.google.com/project/sentriq-ai/settings/general) to obtain the matching Android JSON.
+
+The separate SentriQ USB ARM64 pilot uses manual coordinates with on-demand backend checks. It contains no Firebase client or GPS integration. After the Windows README setup and administrator creation, connect one authorized phone, install the USB APK and run `.\usb_pilot.ps1` in PowerShell. Open Command in the laptop browser and create a mapped zone for Festival in Default. Publish a test alert, enter the same test coordinates in the phone app and check. Cancel the alert and check again. Stop the server with Ctrl+C and disable USB debugging after testing. Use only test data on this loopback transport.

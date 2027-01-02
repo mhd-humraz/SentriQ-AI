@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+const usbPilot = bool.fromEnvironment('USB_PILOT');
 const preview = bool.fromEnvironment('OFFLINE_PREVIEW');
 void main() => runApp(const CitizenApp());
 
@@ -397,7 +398,7 @@ class _DrillScreenState extends State<DrillScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
-          title: const Text('SentriQ',
+          title: const Text(usbPilot ? 'SentriQ USB' : 'SentriQ',
               style: TextStyle(fontWeight: FontWeight.bold)),
           actions: [
             DropdownButton<String>(
@@ -537,11 +538,12 @@ class _DrillScreenState extends State<DrillScreen> {
                               ],
                             ),
                             const SizedBox(height: 12),
-                            OutlinedButton.icon(
-                              icon: const Icon(Icons.my_location),
-                              onPressed: busy ? null : locate,
-                              label: Text(locationCopy[language]!.first),
-                            ),
+                            if (!usbPilot)
+                              OutlinedButton.icon(
+                                icon: const Icon(Icons.my_location),
+                                onPressed: busy ? null : locate,
+                                label: Text(locationCopy[language]!.first),
+                              ),
                             CheckboxListTile(
                               contentPadding: EdgeInsets.zero,
                               value: consent,
