@@ -4,13 +4,13 @@ A local campus video review and drill management prototype. Staff can inspect ca
 
 **For controlled demonstrations only.** Counts and hazard candidates require human review. The core console works without Firebase or a phone.
 
-## Windows laptop demo · Clone മുതൽ crowd video analysis വരെ
+## Windows laptop demo from clone to crowd analysis
 
-**ഫോണോ Firebase-ഓ ആവശ്യമില്ല.** Windows PowerShell, Chrome അല്ലെങ്കിൽ Edge, ഉപയോഗിക്കാൻ അനുമതിയുള്ള ഒരു crowd video എന്നിവ മതി. ആദ്യ setup-ന് ഇന്റർനെറ്റ് വേണം. താഴെയുള്ള commands ക്രമത്തിൽ ഓരോന്നായി റൺ ചെയ്യുക. Error വന്നാൽ അത് പരിഹരിച്ച ശേഷം മാത്രം അടുത്ത ഘട്ടത്തിലേക്ക് പോകുക.
+**No phone or Firebase account is required.** Use Windows PowerShell, Chrome or Edge, and a crowd video you have permission to use. You need internet access for the initial setup. Run each command in order and resolve any errors before continuing.
 
 ### 1. Check prerequisites
 
-Windows PowerShell തുറക്കുക. WSL ഉപയോഗിക്കേണ്ടതില്ല.
+Open Windows PowerShell. You do not need WSL.
 
 ```powershell
 git --version
@@ -21,7 +21,7 @@ ffmpeg -version
 ffmpeg -hide_banner -encoders 2>&1 | Select-String libvpx
 ```
 
-Git, Python 3.12, Node.js 22.12+ with npm, FFmpeg with libvpx എന്നിവ വേണം. ഇല്ലാത്തവ മാത്രം WinGet വഴി ഇൻസ്റ്റാൾ ചെയ്യുക.
+You need Git, Python 3.12, Node.js 22.12 or later with npm, and FFmpeg with libvpx. Use WinGet to install only the missing tools.
 
 ```powershell
 winget install --id Git.Git -e
@@ -30,7 +30,7 @@ winget install --id OpenJS.NodeJS.LTS -e
 winget install --id Gyan.FFmpeg -e
 ```
 
-PowerShell അടച്ച് വീണ്ടും തുറന്ന് version checks ആവർത്തിക്കുക.
+Close and reopen PowerShell, then repeat the version checks.
 
 ### 2. Clone the repository
 
@@ -41,7 +41,7 @@ Set-Location .\SentriQ-AI
 Get-ChildItem
 ```
 
-ഇവിടെ `app.py`, `requirements.txt`, `portal` എന്നിവ കാണണം. Clone നേരത്തേ ചെയ്തിട്ടുണ്ടെങ്കിൽ ആ ഫോൾഡറിൽ നിന്ന് തുടരുക. താഴെയുള്ള എല്ലാ commands-ഉം ഈ project root-ൽ നിന്നാണ്.
+You should see `app.py`, `requirements.txt` and `portal`. If you already cloned the repository, open that folder instead. Run the remaining setup commands from the project root.
 
 ### 3. Install Python packages and build the dashboard
 
@@ -53,18 +53,18 @@ npm.cmd run build --prefix portal
 Test-Path .\portal\dist\index.html
 ```
 
-അവസാന command `True` കാണിക്കണം. Python നേരിട്ട് virtual environment-ൽ നിന്ന് വിളിക്കുന്നതിനാൽ Activate.ps1 റൺ ചെയ്യുകയോ PowerShell execution policy മാറ്റുകയോ വേണ്ട.
+The final command should return `True`. These commands call Python directly from the virtual environment, so you can skip activation and leave your PowerShell execution policy unchanged.
 
 ### 4. Set up SQLite and create your login
 
-പുതിയ installation-ന് താഴെയുള്ള രണ്ട് commands റൺ ചെയ്യുക. പഴയ database ഉണ്ടെങ്കിൽ server നിർത്തി `command.sqlite` backup എടുത്തശേഷം മാത്രം migration ചെയ്യുക. നിലവിലുള്ള account വീണ്ടും സൃഷ്ടിക്കേണ്ടതില്ല.
+For a fresh installation, run both commands below. If you have an existing database, stop the server and back up `command.sqlite` before migrating. Skip the second command if you already have an administrator account.
 
 ```powershell
 .\.venv\Scripts\python.exe -m alembic upgrade head
 .\.venv\Scripts\python.exe app.py supervisor --role admin --org Default
 ```
 
-Username **supervisor** ആണ്. Password ചോദിക്കുമ്പോൾ കുറഞ്ഞത് 12 characters ഉള്ള സ്വന്തം password നൽകുക. ടൈപ്പ് ചെയ്യുമ്പോൾ സ്ക്രീനിൽ കാണാത്തത് സാധാരണമാണ്.
+The new username is **supervisor**. Enter a unique password of at least 12 characters when prompted. PowerShell hides the characters as you type.
 
 ### 5. Start the local server
 
@@ -72,7 +72,7 @@ Username **supervisor** ആണ്. Password ചോദിക്കുമ്പോ
 .\.venv\Scripts\python.exe -m uvicorn app:app --host 127.0.0.1 --port 8000
 ```
 
-ഈ terminal തുറന്നുവയ്ക്കുക. Startup പൂർത്തിയായാൽ [Open SentriQ](http://127.0.0.1:8000/) ക്ലിക്ക് ചെയ്യുക. അല്ലെങ്കിൽ **രണ്ടാമത്തെ PowerShell window** തുറന്ന് താഴെയുള്ള command റൺ ചെയ്യുക.
+Leave this terminal open. Once startup finishes, [open SentriQ](http://127.0.0.1:8000/) or run the following command in a **second PowerShell window**.
 
 ```powershell
 Start-Process "http://127.0.0.1:8000/"
@@ -80,18 +80,18 @@ Start-Process "http://127.0.0.1:8000/"
 
 ### 6. Show a recorded crowd video
 
-1. **Username** ആയി `supervisor` നൽകുക. Step 4-ൽ നൽകിയ password ഉപയോഗിച്ച് **Open console** അമർത്തുക.
-2. **Open video** അമർത്തി ലാപ്‌ടോപ്പിലുള്ള വീഡിയോ തിരഞ്ഞെടുക്കുക. ആദ്യ ഡെമോയ്ക്ക് ആളുകൾ വ്യക്തമായി കാണുന്ന, ക്യാമറ സ്ഥിരമായ 30–60 സെക്കൻഡ് H.264 MP4 ഉപയോഗിക്കുക. വീഡിയോ സ്വയം തുടങ്ങുന്നില്ലെങ്കിൽ Play അമർത്തുക.
-3. **Crowd analysis** വിഭാഗത്തിൽ **Region & calibration** തുറന്ന് ആദ്യം മുഴുവൻ frame ഉപയോഗിക്കുക. യഥാർത്ഥ ground area അളന്നിട്ടില്ലെങ്കിൽ area ഒഴിവാക്കുക. ആദ്യ റണ്ണിൽ dense mode, fire/smoke/fall review എന്നിവ ഓഫ് ആക്കി വയ്ക്കുക.
-4. വീഡിയോ പ്ലേ ചെയ്യുമ്പോൾ **Analyze source** അമർത്തുക. പ്ലേബാക്ക് മാത്രം analysis തുടങ്ങില്ല. തിരഞ്ഞെടുത്ത ഫ്രെയിമുകൾ local API-ലേക്ക് പോകും.
-5. **Estimate** മാറുന്നതും analysis ചിത്രം കാണുന്നതും പരിശോധിക്കുക. രണ്ട് വ്യത്യസ്ത സമയങ്ങളിലെ ആളുകളുടെ എണ്ണം നേരിട്ട് എണ്ണി estimate-മായി താരതമ്യം ചെയ്യുക. ഇത് recorded replay ആണെന്നും എണ്ണം ഏകദേശമാണെന്നും ഡെമോയിൽ പറയുക.
-6. **Stop analysis** അമർത്തി **Disconnect** ചെയ്യുക. Server നിർത്താൻ ആദ്യ terminal-ൽ Ctrl+C അമർത്തുക.
+1. Enter `supervisor` as the **Username** and use the password you created in step 4. Select **Open console**.
+2. Select **Open video** and choose a local clip. For the first demo, use a 30–60 second H.264 MP4 recorded by a stationary camera with people clearly visible. Press Play if playback does not start automatically.
+3. Under **Crowd analysis**, open **Region & calibration**. Start with the full frame. Leave the ground area blank unless you measured it. Keep dense mode and fire, smoke and fall review off for the first run.
+4. While the video plays, select **Analyze source**. This starts sending sampled frames to the local API. Playback alone does not start analysis.
+5. Watch the **Estimate** and the analysis image. At two points in the clip, count the visible people yourself and compare your counts with the estimates. Tell your audience that the footage is recorded and the counts are approximate.
+6. Select **Stop analysis**, then **Disconnect**. To stop the server, press Ctrl+C in the first terminal.
 
-ആദ്യ റണ്ണിൽ pose model ഇല്ലെങ്കിൽ OpenCV HOG ഉപയോഗിക്കും. ദൂരെയുള്ളതോ പരസ്പരം മറഞ്ഞുനിൽക്കുന്നതോ ആയ ആളുകളെ ഇത് വിട്ടുപോകാം. Zero എന്നത് ആളുകൾ ഇല്ലെന്ന ഉറപ്പല്ല. Optional models-ന്റെ license, installation, calibration എന്നിവയ്ക്ക് [operator guide](docs/SETUP.md) കാണുക.
+If the pose model is unavailable, SentriQ uses OpenCV HOG. It can miss distant people or people hidden behind others. A zero count does not guarantee an empty scene. See the [operator guide](docs/SETUP.md) for optional model licenses, installation and calibration.
 
 ### 7. Restart on demo day
 
-ആദ്യ setup കഴിഞ്ഞാൽ പുതിയ PowerShell window-ൽ ഈ രണ്ട് commands മതി. അതിനുശേഷം [dashboard](http://127.0.0.1:8000/) തുറന്ന് Step 6 ആവർത്തിക്കുക.
+After the initial setup, open a new PowerShell window and run these two commands. Then open the [dashboard](http://127.0.0.1:8000/) and repeat step 6.
 
 ```powershell
 Set-Location "$HOME\SentriQ-AI"
@@ -102,12 +102,12 @@ Set-Location "$HOME\SentriQ-AI"
 
 | Problem | What to do |
 |---|---|
-| Port 8000 already in use | പഴയ server നിർത്തുക അല്ലെങ്കിൽ `--port 8001` ഉപയോഗിച്ച് [port 8001](http://127.0.0.1:8001/) തുറക്കുക. |
-| [API docs](http://127.0.0.1:8000/docs) തുറക്കുന്നു, dashboard 404 | Step 3-ലെ npm commands വീണ്ടും റൺ ചെയ്ത് server restart ചെയ്യുക. |
-| Video plays but no estimate | Admin login ആണെന്ന് ഉറപ്പാക്കുക. വീഡിയോ തുടക്കത്തിലേക്ക് മാറ്റി Play, തുടർന്ന് Analyze source അമർത്തുക. |
-| Video codec unsupported | താഴെയുള്ള optional conversion ഉപയോഗിച്ച് പുതിയ MP4 തുറക്കുക. |
+| Port 8000 already in use | Stop the previous server or use `--port 8001` and open [port 8001](http://127.0.0.1:8001/). |
+| [API docs](http://127.0.0.1:8000/docs) open but the dashboard returns 404 | Repeat the npm commands in step 3 and restart the server. |
+| Video plays but no estimate appears | Check that you signed in as an administrator. Rewind the clip, press Play and select **Analyze source**. |
+| Unsupported video codec | Convert the clip using the commands below and open the new MP4. |
 
-**Optional conversion** — സ്വന്തം വീഡിയോയുടെ യഥാർത്ഥ path ആദ്യ വരിയിൽ നൽകുക. Original മാറ്റാതെ Videos ഫോൾഡറിൽ പുതിയ ഫയൽ ഉണ്ടാക്കും.
+**Optional conversion** — Replace the input path on the first line with your video's actual path. The command creates a new file in your Videos folder and leaves the original unchanged.
 
 ```powershell
 $inputVideo = "$HOME\Videos\crowd.mp4"
