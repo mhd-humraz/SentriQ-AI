@@ -9,6 +9,7 @@ from typing import Literal
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
+from drill_delivery import route_for
 
 
 class LocationCheck(BaseModel):
@@ -58,6 +59,9 @@ def attach(app, engine):
                             drill=True,
                         )
                     )
+                    route = route_for(row, check.language, now)
+                    if route:
+                        results[-1]["route"] = route
                     if len(results) == 50:
                         break
         return dict(drill_only=True, checked=now, alerts=results)

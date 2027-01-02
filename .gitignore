@@ -19,3 +19,6 @@ citizen_app/build/
 citizen_app/.flutter-plugins*
 citizen_app/android/local.properties
 citizen_app/android/.gradle/
+**/google-services.json
+**/firebase-admin*.json
+**/drill-routes.json

@@ -70,6 +70,7 @@ class CitizenApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         title: 'SentriQ Citizen',
         theme: ThemeData(
+          splashFactory: InkRipple.splashFactory,
           colorScheme: ColorScheme.fromSeed(
             seedColor: const Color(0xff42d3b3),
             brightness: Brightness.dark,
@@ -144,6 +145,30 @@ const locationCopy = {
   'hi': ['डिवाइस का स्थान लें', 'स्थान उपलब्ध नहीं है। निर्देशांक दर्ज करें।'],
 };
 
+const drillLabels = {
+  'en': [
+    'Drill notifications',
+    'Event-wide updates via Firebase. No coordinates shared.',
+    'Notifications unavailable',
+    'Reviewed drill route',
+    'No approved drill route'
+  ],
+  'ml': [
+    'പരിശീലന അറിയിപ്പുകൾ',
+    'Firebase വഴി പരിപാടിയുടെ അറിയിപ്പുകൾ. സ്ഥാനം പങ്കിടില്ല.',
+    'അറിയിപ്പുകൾ ലഭ്യമല്ല',
+    'പരിശീലന പാത',
+    'അംഗീകൃത പാത ലഭ്യമല്ല'
+  ],
+  'hi': [
+    'अभ्यास सूचनाएँ',
+    'Firebase के ज़रिए आयोजन के अपडेट। स्थान साझा नहीं होगा।',
+    'सूचनाएँ उपलब्ध नहीं हैं',
+    'स्वीकृत अभ्यास मार्ग',
+    'कोई स्वीकृत मार्ग नहीं'
+  ],
+};
+
 class DrillScreen extends StatefulWidget {
   const DrillScreen({super.key, required this.loader});
   final DrillLoader loader;
@@ -152,6 +177,66 @@ class DrillScreen extends StatefulWidget {
 }
 
 class _DrillScreenState extends State<DrillScreen> {
+  static const push = MethodChannel('sentriq/push');
+  static const topic = String.fromEnvironment('DRILL_PUSH_TOPIC');
+  bool enabled = false, saving = false;
+  List<String> get labels => drillLabels[language]!;
+
+  @override
+  void initState() {
+    super.initState();
+    if (topic.isNotEmpty) updatePush(null);
+  }
+
+  Future<void> updatePush(bool? value) async {
+    setState(() => saving = true);
+    bool active = false;
+    try {
+      active = await push.invokeMethod<bool>(
+              value == null ? 'status' : 'configure',
+              {'topic': topic, 'enabled': value, 'language': language}) ??
+          false;
+    } on MissingPluginException {
+      active = false;
+    } on PlatformException {
+      active = false;
+    }
+    if (!mounted) return;
+    setState(() {
+      enabled = active;
+      saving = false;
+    });
+    if (value == true && !active) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(labels[2])));
+    }
+  }
+
+  Widget routeCard(Map<String, dynamic> alert) {
+    final route = alert['route'];
+    final valid = route is Map &&
+        route['until'] is num &&
+        route['until'] > DateTime.now().millisecondsSinceEpoch / 1000 &&
+        route['steps'] is List;
+    return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Divider(),
+          Text(valid ? labels[3] : labels[4],
+              style: Theme.of(context).textTheme.titleSmall),
+          if (valid)
+            for (final step in (route['steps'] as List).asMap().entries)
+              Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Row(children: [
+                    CircleAvatar(
+                        radius: 13, child: Text((step.key + 1).toString())),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text(step.value as String)),
+                  ])),
+        ]));
+  }
+
   final lat = TextEditingController(), lon = TextEditingController();
   String language = 'en';
   bool consent = false, busy = false, checked = false;
@@ -313,6 +398,14 @@ class _DrillScreenState extends State<DrillScreen> {
                     ),
                   ),
                   const SizedBox(height: 24),
+                  if (topic.isNotEmpty)
+                    Card(
+                        child: SwitchListTile(
+                            secondary: const Icon(Icons.notifications_outlined),
+                            title: Text(labels[0]),
+                            subtitle: Text(labels[1]),
+                            value: enabled,
+                            onChanged: saving ? null : updatePush)),
                   if (checked) ...[
                     const SizedBox(height: 12),
                     Text(t[11]),
@@ -321,16 +414,19 @@ class _DrillScreenState extends State<DrillScreen> {
                           padding: const EdgeInsets.all(16), child: Text(t[8])),
                     for (final alert in alerts)
                       Card(
-                        child: ListTile(
-                          leading: const Icon(
-                            Icons.info_outline,
-                            color: Color(0xffffbf6a),
+                        child: Column(children: [
+                          ListTile(
+                            leading: const Icon(
+                              Icons.info_outline,
+                              color: Color(0xffffbf6a),
+                            ),
+                            title: Text(alert['message'] as String),
+                            subtitle: Text(
+                              '${t[1]}\n${alert['event']} / ${alert['zone']}',
+                            ),
                           ),
-                          title: Text(alert['message'] as String),
-                          subtitle: Text(
-                            '${t[1]}\n${alert['event']} / ${alert['zone']}',
-                          ),
-                        ),
+                          routeCard(alert)
+                        ]),
                       ),
                   ],
                   Card(

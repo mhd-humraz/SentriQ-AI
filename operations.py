@@ -1,6 +1,7 @@
 """Internal operations and human-approved test alerts."""
 
 import json, secrets, time
+from drill_delivery import deliver
 from typing import Literal
 from fastapi import Depends, HTTPException
 from pydantic import BaseModel, Field, ConfigDict
@@ -214,4 +215,4 @@ def attach(app, engine, identity, operator, audit):
             ).rowcount:
                 raise HTTPException(409, "Alert changed; refresh")
             audit(db, user, "Drill alert " + status + " " + key)
-        return dict(status=status)
+        return dict(status=status, push=deliver(a, status))

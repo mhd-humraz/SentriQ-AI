@@ -132,3 +132,7 @@ Migration 004 adds station association and the alert lifecycle. Back up the data
 ## Phase 7 starter
 
 See [SentriQ Citizen](citizen_app/README.md). The Flutter prototype checks a consent-gated, language-specific drill feed. The server endpoint is disabled by default and can be enabled only for a configured organization and event. It filters published, unexpired alerts by their approved geographic snapshot. No citizen coordinates are stored. No live emergency warnings are available.
+
+### Phase 7 drill updates and Phase 8 validation
+
+See [Android configuration](citizen_app/README.md) for optional Firebase event updates and reviewer-provided drill routes. Both are disabled without configuration. See [validation](VALIDATION.md) for runtime measurements and remaining device and field checks.

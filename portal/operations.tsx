@@ -155,6 +155,7 @@ function ZoneMap({
   );
 }
 export function Operations({ role }: { role: string }) {
+  const [delivery, setDelivery] = useState("");
   const [data, set] = useState<Ops>(),
     [error, fail] = useState(""),
     [selected, choose] = useState<number | null>(null),
@@ -195,6 +196,14 @@ export function Operations({ role }: { role: string }) {
         body: JSON.stringify(body),
       });
       if (!r.ok) throw Error((await r.json()).detail || "Request failed");
+      if (method === "PATCH") {
+        const result = await r.json();
+        setDelivery(result.push === "accepted"
+          ? "Firebase accepted the drill update. Device delivery is unconfirmed."
+          : result.push === "failed"
+            ? "Alert saved. Push failed. Check the Firebase configuration."
+            : "Alert saved. No push sent.");
+      }
       await refresh();
       return true;
     } catch (e) {
@@ -404,6 +413,7 @@ export function Operations({ role }: { role: string }) {
                 </button>
               </form>
             )}
+            {delivery && <p role="status">{delivery}</p>}
             {data.alerts.map((a) => (
               <div className="incident" key={a.id}>
                 <div className="bar">
@@ -415,6 +425,13 @@ export function Operations({ role }: { role: string }) {
                 <p lang="en"><strong>English</strong> · {a.messages.en}</p>
                 <p lang="ml"><strong>മലയാളം</strong> · {a.messages.ml}</p>
                 <p lang="hi"><strong>हिन्दी</strong> · {a.messages.hi}</p>
+                {role === "admin" && a.status === "published" && (
+                  <details>
+                    <summary>Drill route reference</summary>
+                    <p>Alert ID <code style={{ overflowWrap: "anywhere" }}>{a.id}</code></p>
+                    <p>Expiry (Unix seconds) {a.expires}</p>
+                  </details>
+                )}
                 {a.expires && (
                   <p>Expires {new Date(a.expires * 1000).toLocaleString()}</p>
                 )}

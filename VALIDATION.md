@@ -51,3 +51,9 @@ Run `python validate_release.py` from the repository root. The command reports e
 For each language, record the Android version, device model, build commit and pass/fail for denied permission, approximate location, precise location, manual fallback, inside/outside targeting, expired drills, cancellation on recheck and consent withdrawal. Use a synthetic event, discard coordinates and verify server logs contain no request bodies. Confirm an unavailable feed never appears as an empty successful result.
 
 Before field acceptance, collect authorized held-out camera sequences, record hardware and model versions, measure throughput and report count error, incident misses, false alarms/hour and signed lead times by scene. Keep real safety decisions outside this prototype.
+
+## Phase 8 local measurements
+
+Run `python benchmark_runtime.py` for a seeded 640 × 480 MJPG fixture, one warm-up and five measured passes. On the development x86_64 CPU with OpenCV 4.14.0 and HOG, median throughput was 10.46 analyzed samples/s across five passes of 12 samples each. This measures offline clip decoding and sparse sampling. Live latency, dense inference throughput and incident accuracy require separate evaluation.
+
+The test suite checks scope, publication, cancellation, mocked provider success and failure, route validity, revocation and language-specific display. For Android acceptance, record opt-in, notification denial, background receipt, language, tap, cancellation, unsubscribe, and offline recovery with the approved test project. Record independent review of route cards and observed closure delay. No campus drill, real provider delivery or hardware acceptance is claimed.

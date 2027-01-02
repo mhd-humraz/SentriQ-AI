@@ -17,8 +17,55 @@ class MainActivity : FlutterActivity() {
     private val handler = Handler(Looper.getMainLooper())
     private val timeout = Runnable { finishLocation(null) }
 
+    private var permissionCallback: (() -> Unit)? = null
+
+    private fun configurePush(engine: FlutterEngine) {
+        val prefs = getSharedPreferences("drills", MODE_PRIVATE)
+        MethodChannel(engine.dartExecutor.binaryMessenger, "sentriq/push")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "status") {
+                    result.success(prefs.getBoolean("enabled", false))
+                    return@setMethodCallHandler
+                }
+                val topic = call.argument<String>("topic") ?: ""
+                val enabled = call.argument<Boolean>("enabled") == true
+                if (!enabled) {
+                    prefs.edit().putBoolean("enabled", false).apply()
+                    getSystemService(android.app.NotificationManager::class.java).cancel(71)
+                }
+                if (!topic.matches(Regex("[a-zA-Z0-9_-]{8,80}")) ||
+                    com.google.firebase.FirebaseApp.getApps(this).isEmpty()) {
+                    result.success(false)
+                    return@setMethodCallHandler
+                }
+                val update: () -> Unit = {
+                    if (enabled && Build.VERSION.SDK_INT >= 33 &&
+                        checkSelfPermission(POST_NOTIFICATIONS) != PERMISSION_GRANTED) {
+                        result.success(false)
+                    } else {
+                        val client = com.google.firebase.messaging.FirebaseMessaging.getInstance()
+                        client.isAutoInitEnabled = enabled
+                        val task = if (enabled) client.subscribeToTopic(topic)
+                                   else client.unsubscribeFromTopic(topic)
+                        task.addOnCompleteListener {
+                            val active = enabled && it.isSuccessful
+                            prefs.edit().putBoolean("enabled", active)
+                                .putString("language", call.argument<String>("language")).apply()
+                            result.success(active)
+                        }
+                    }
+                }
+                if (enabled && Build.VERSION.SDK_INT >= 33 &&
+                    checkSelfPermission(POST_NOTIFICATIONS) != PERMISSION_GRANTED) {
+                    permissionCallback = update
+                    requestPermissions(arrayOf(POST_NOTIFICATIONS), 72)
+                } else update()
+            }
+    }
+
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
+        configurePush(engine)
         MethodChannel(engine.dartExecutor.binaryMessenger, "sentriq/location")
             .setMethodCallHandler { call, result ->
                 when {
@@ -39,6 +86,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
         super.onRequestPermissionsResult(code, permissions, results)
+        if (code == 72) { permissionCallback?.invoke(); permissionCallback = null }
         if (code == 71 && pending != null) locate()
     }
 

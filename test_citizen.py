@@ -71,3 +71,35 @@ class CitizenTests(unittest.TestCase):
     def test_distance(self):
         self.assertEqual(distance_m(10, 76, 10, 76), 0)
         self.assertLess(distance_m(0, 179.9999, 0, -179.9999), 25)
+
+    def test_reviewed_route(self):
+        import tempfile, json
+        from pathlib import Path
+        self.publish()
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder) / "routes.json"
+            plan = dict(org="Default", event="Festival", zone="Hall", alert_id=self.key,
+                        approved=True, open=True, valid_until=time.time()+120,
+                        steps={"ml": ["A", "B"]})
+            with patch.dict(os.environ, DRILL_ROUTE_FILE=str(file)):
+                file.write_text(json.dumps([plan]))
+                self.assertEqual(self.read().json()["alerts"][0]["route"]["steps"], ["A", "B"])
+                for change in [dict(open=False), dict(approved=False), dict(alert_id="other"),
+                               dict(valid_until=0), dict(zone="other"), dict(org="other")]:
+                    file.write_text(json.dumps([dict(plan, **change)]))
+                    self.assertNotIn("route", self.read().json()["alerts"][0])
+
+    def test_push_scope(self):
+        from drill_delivery import deliver
+        from unittest.mock import MagicMock
+        sdk = MagicMock()
+        row = dict(org="Default", event="Festival", status="draft")
+        with patch.dict("sys.modules", firebase_admin=sdk), patch.dict(
+            os.environ, DRILL_PUSH_TOPIC="test_topic", DRILL_PUSH_CREDENTIALS="fixture"):
+            self.assertEqual(deliver(row, "cancelled"), "disabled")
+            self.assertEqual(deliver(dict(row, org="other"), "published"), "disabled")
+            sdk.messaging.send.assert_not_called()
+            self.assertEqual(deliver(row, "published"), "accepted")
+            self.assertEqual(sdk.messaging.Message.call_args.kwargs["data"], {"kind":"drill_refresh"})
+            sdk.messaging.send.side_effect = RuntimeError()
+            self.assertEqual(deliver(row, "published"), "failed")
