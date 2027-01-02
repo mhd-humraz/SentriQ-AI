@@ -14,3 +14,8 @@ models/
 *.avi
 *.mov
 celerybeat-schedule*
+citizen_app/.dart_tool/
+citizen_app/build/
+citizen_app/.flutter-plugins*
+citizen_app/android/local.properties
+citizen_app/android/.gradle/

@@ -38,3 +38,17 @@ jobs:
           python -m uvicorn app:app &
           curl --retry 10 --retry-connrefused -fsS http://127.0.0.1:8000/
           python browser_check.py
+  citizen:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: citizen_app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test

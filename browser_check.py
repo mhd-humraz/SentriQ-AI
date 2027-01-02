@@ -77,11 +77,13 @@ with sync_playwright() as p:
     t.select_option("#history select", index=1)
     t.wait_for_selector("#history .trend")
     t.click("#operations .ops-title button")
-    t.select_option("#operations article select", index=1)
+    t.select_option("#operations .ops-grid select", index=1)
     for lang in ("en", "ml", "hi"):
         t.fill("#alerts textarea[name=" + lang + "]", "Browser test")
     t.click("#alerts .primary")
     t.wait_for_selector("#alerts .incident")
+    for lang in ("en", "ml", "hi"):
+        assert "Browser test" in t.locator("#alerts .incident p[lang=" + lang + "]").inner_text()
     if t.get_by_role("button", name="Approve test alert").count():
         t.once("dialog", lambda d: d.accept())
         t.get_by_role("button", name="Approve test alert").click()

@@ -337,3 +337,7 @@ class ConsoleTests(unittest.TestCase):
         self.assertEqual(
             self.client.get("/api/runs/" + run + "/evaluation").status_code, 200
         )
+        self.client.put(f"/api/stations/{station}", json=dict(self.station, zone="West"))
+        moved = self.client.get("/api/operations").json()["stations"][0]
+        self.assertIsNone(moved["run"])
+        self.assertFalse(moved["fresh"])

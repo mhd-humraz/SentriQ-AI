@@ -265,6 +265,10 @@ def save(data: Station, station_id: int, user=Depends(operator)):
                 ),
                 dict(user, **data.model_dump()),
             )
+            db.execute(
+                text("UPDATE runs SET station_id=NULL WHERE org=:org AND station_id=:id"),
+                dict(user, id=station_id),
+            )
             audit(db, user, f"Saved station {result}")
             return dict(id=result)
     except IntegrityError:
@@ -279,6 +283,10 @@ def remove(station_id: int, user=Depends(operator)):
             dict(user, id=station_id),
         ).rowcount:
             raise HTTPException(404, "Station missing")
+        db.execute(
+            text("UPDATE runs SET station_id=NULL WHERE org=:org AND station_id=:id"),
+            dict(user, id=station_id),
+        )
         audit(db, user, f"Removed station {station_id}")
 
 
@@ -330,6 +338,9 @@ attach_history(app, lambda: engine, identity, operator, audit)
 from operations import attach as attach_operations
 
 attach_operations(app, lambda: engine, identity, operator, audit)
+from citizen import attach as attach_citizen
+
+attach_citizen(app, lambda: engine)
 
 if Path("portal/dist/index.html").exists():
     app.mount("/", StaticFiles(directory="portal/dist", html=True))

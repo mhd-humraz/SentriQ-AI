@@ -1,0 +1,378 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+
+void main() => runApp(const CitizenApp());
+
+typedef DrillLoader = Future<List<Map<String, dynamic>>> Function(
+  double latitude,
+  double longitude,
+  String language,
+);
+
+Future<List<Map<String, dynamic>>> loadDrills(
+  double lat,
+  double lon,
+  String language,
+) async {
+  const base = String.fromEnvironment('SENTRIQ_API', defaultValue: '');
+  final uri = Uri.tryParse(base);
+  if (uri == null ||
+      !uri.hasAuthority ||
+      (uri.scheme != 'https' &&
+          !(uri.scheme == 'http' &&
+              const bool.fromEnvironment('ALLOW_LOCAL_HTTP') &&
+              ['10.0.2.2', '127.0.0.1', 'localhost'].contains(uri.host)))) {
+    throw StateError('A trusted HTTPS drill server is required.');
+  }
+  final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
+  try {
+    final request = await client
+        .postUrl(uri.resolve('/api/citizen/drills'))
+        .timeout(const Duration(seconds: 8));
+    request.followRedirects = false;
+    request.headers.contentType = ContentType.json;
+    request.write(
+      jsonEncode({
+        'consent': true,
+        'lat': lat,
+        'lon': lon,
+        'language': language,
+      }),
+    );
+    final response = await request.close().timeout(const Duration(seconds: 8));
+    if (response.statusCode != 200) throw StateError('Drill feed unavailable.');
+    final body = await utf8.decoder
+        .bind(response)
+        .join()
+        .timeout(const Duration(seconds: 8));
+    final data = jsonDecode(body) as Map<String, dynamic>;
+    if (data['drill_only'] != true) throw StateError('Unexpected feed.');
+    return (data['alerts'] as List)
+        .cast<Map<String, dynamic>>()
+        .where((a) => a['drill'] == true)
+        .toList();
+  } finally {
+    client.close(force: true);
+  }
+}
+
+class CitizenApp extends StatelessWidget {
+  const CitizenApp({super.key, this.loader = loadDrills});
+  final DrillLoader loader;
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+        debugShowCheckedModeBanner: false,
+        title: 'SentriQ Citizen',
+        theme: ThemeData(
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: const Color(0xff42d3b3),
+            brightness: Brightness.dark,
+          ),
+          scaffoldBackgroundColor: const Color(0xff101a24),
+          useMaterial3: true,
+          inputDecorationTheme: const InputDecorationTheme(
+            border: OutlineInputBorder(),
+          ),
+        ),
+        home: DrillScreen(loader: loader),
+      );
+}
+
+const copy = {
+  'en': [
+    'Campus drill companion',
+    'TEST DRILLS ONLY',
+    'Check your zone',
+    'Enter coordinates for the drill. We send them only when you check; the app does not save them.',
+    'Latitude',
+    'Longitude',
+    'I agree to share these coordinates for this check.',
+    'Check for drills',
+    'No matching active test drills. This is not a safety confirmation.',
+    'Unable to check drills. Try again.',
+    'Enter valid coordinates.',
+    'Results expire after 30 seconds. Check again for cancellations.',
+    'Clear',
+  ],
+  'ml': [
+    'ക്യാമ്പസ് പരിശീലന സഹായി',
+    'പരിശീലനത്തിന് മാത്രം',
+    'നിങ്ങളുടെ മേഖല പരിശോധിക്കുക',
+    'പരിശീലനത്തിനുള്ള കോർഡിനേറ്റുകൾ നൽകുക. പരിശോധിക്കുമ്പോൾ മാത്രം അവ അയയ്ക്കും; ആപ്പ് അവ സൂക്ഷിക്കില്ല.',
+    'അക്ഷാംശം',
+    'രേഖാംശം',
+    'ഈ പരിശോധനയ്ക്കായി കോർഡിനേറ്റുകൾ പങ്കിടാൻ സമ്മതിക്കുന്നു.',
+    'പരിശീലനം പരിശോധിക്കുക',
+    'സജീവ പരിശീലന അറിയിപ്പുകളില്ല. ഇത് സുരക്ഷ ഉറപ്പാക്കുന്നില്ല.',
+    'പരിശോധിക്കാൻ കഴിഞ്ഞില്ല. വീണ്ടും ശ്രമിക്കുക.',
+    'ശരിയായ കോർഡിനേറ്റുകൾ നൽകുക.',
+    'ഫലം 30 സെക്കൻഡിൽ മായും. വീണ്ടും പരിശോധിക്കുക.',
+    'മായ്ക്കുക',
+  ],
+  'hi': [
+    'कैंपस अभ्यास साथी',
+    'केवल परीक्षण अभ्यास',
+    'अपना क्षेत्र जाँचें',
+    'अभ्यास के निर्देशांक दर्ज करें। केवल जाँच करते समय भेजे जाते हैं; ऐप इन्हें सहेजता नहीं है।',
+    'अक्षांश',
+    'देशांतर',
+    'मैं इस जाँच के लिए निर्देशांक साझा करने की सहमति देता हूँ।',
+    'अभ्यास जाँचें',
+    'कोई सक्रिय परीक्षण अभ्यास नहीं मिला। यह सुरक्षा की पुष्टि नहीं है।',
+    'जाँच नहीं हो सकी। फिर प्रयास करें।',
+    'सही निर्देशांक दर्ज करें।',
+    'परिणाम 30 सेकंड में हटेंगे। फिर जाँचें।',
+    'साफ़ करें',
+  ],
+};
+
+class DrillScreen extends StatefulWidget {
+  const DrillScreen({super.key, required this.loader});
+  final DrillLoader loader;
+  @override
+  State<DrillScreen> createState() => _DrillScreenState();
+}
+
+class _DrillScreenState extends State<DrillScreen> {
+  final lat = TextEditingController(), lon = TextEditingController();
+  String language = 'en';
+  bool consent = false, busy = false, checked = false;
+  int generation = 0;
+  int? error;
+  Timer? timer;
+  List<Map<String, dynamic>> alerts = [];
+  List<String> get t => copy[language]!;
+  void clear() {
+    timer?.cancel();
+    generation++;
+    setState(() {
+      alerts = [];
+      checked = false;
+      error = null;
+      busy = false;
+    });
+  }
+
+  Future<void> check() async {
+    final a = double.tryParse(lat.text.trim()),
+        b = double.tryParse(lon.text.trim());
+    if (!consent ||
+        a == null ||
+        b == null ||
+        !a.isFinite ||
+        !b.isFinite ||
+        a.abs() > 90 ||
+        b.abs() > 180) {
+      setState(() {
+        error = 10;
+        alerts = [];
+        checked = false;
+      });
+      return;
+    }
+    timer?.cancel();
+    final ticket = ++generation;
+    setState(() {
+      busy = true;
+      checked = false;
+      error = null;
+      alerts = [];
+    });
+    try {
+      final result = await widget.loader(a, b, language);
+      if (!mounted || ticket != generation) return;
+      setState(() {
+        alerts = result
+            .where((row) =>
+                row["expires"] is num &&
+                (row["expires"] as num) >
+                    DateTime.now().millisecondsSinceEpoch / 1000)
+            .toList();
+        checked = true;
+        busy = false;
+      });
+      timer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (!mounted) return;
+        if ((timer?.tick ?? 0) >= 30) {
+          clear();
+          return;
+        }
+        final now = DateTime.now().millisecondsSinceEpoch / 1000;
+        setState(() {
+          alerts.removeWhere((a) => (a['expires'] as num) <= now);
+        });
+      });
+    } catch (_) {
+      if (mounted && ticket == generation) {
+        setState(() {
+          busy = false;
+          error = 9;
+        });
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    lat.dispose();
+    lon.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(
+          title: const Text('SentriQ / Citizen'),
+          actions: [
+            DropdownButton<String>(
+              value: language,
+              items: const [
+                DropdownMenuItem(value: 'en', child: Text('English')),
+                DropdownMenuItem(value: 'ml', child: Text('മലയാളം')),
+                DropdownMenuItem(value: 'hi', child: Text('हिन्दी')),
+              ],
+              onChanged: (v) {
+                if (v != null) {
+                  clear();
+                  setState(() => language = v);
+                }
+              },
+            ),
+            const SizedBox(width: 12),
+          ],
+        ),
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: ListView(
+                padding: const EdgeInsets.all(20),
+                children: [
+                  const Icon(
+                    Icons.shield_outlined,
+                    size: 52,
+                    color: Color(0xff42d3b3),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(t[0], style: Theme.of(context).textTheme.headlineSmall),
+                  Text(
+                    t[1],
+                    style: const TextStyle(
+                      color: Color(0xffffbf6a),
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(18),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(t[2],
+                              style: Theme.of(context).textTheme.titleLarge),
+                          const SizedBox(height: 8),
+                          Text(t[3]),
+                          const SizedBox(height: 18),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: TextField(
+                                  controller: lat,
+                                  onChanged: (_) => clear(),
+                                  keyboardType:
+                                      const TextInputType.numberWithOptions(
+                                    signed: true,
+                                    decimal: true,
+                                  ),
+                                  decoration: InputDecoration(labelText: t[4]),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: TextField(
+                                  controller: lon,
+                                  onChanged: (_) => clear(),
+                                  keyboardType:
+                                      const TextInputType.numberWithOptions(
+                                    signed: true,
+                                    decimal: true,
+                                  ),
+                                  decoration: InputDecoration(labelText: t[5]),
+                                ),
+                              ),
+                            ],
+                          ),
+                          CheckboxListTile(
+                            contentPadding: EdgeInsets.zero,
+                            value: consent,
+                            title: Text(t[6]),
+                            onChanged: (v) {
+                              clear();
+                              setState(() => consent = v ?? false);
+                            },
+                          ),
+                          FilledButton.icon(
+                            onPressed: consent && !busy ? check : null,
+                            icon: busy
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Icons.location_searching),
+                            label: Text(t[7]),
+                          ),
+                          TextButton(
+                            onPressed: () {
+                              clear();
+                              lat.clear();
+                              lon.clear();
+                              setState(() => consent = false);
+                            },
+                            child: Text(t[12]),
+                          ),
+                          if (error != null)
+                            Text(
+                              t[error!],
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.error,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (checked) ...[
+                    const SizedBox(height: 12),
+                    Text(t[11]),
+                    if (alerts.isEmpty)
+                      Padding(
+                          padding: const EdgeInsets.all(16), child: Text(t[8])),
+                    for (final alert in alerts)
+                      Card(
+                        child: ListTile(
+                          leading: const Icon(
+                            Icons.info_outline,
+                            color: Color(0xffffbf6a),
+                          ),
+                          title: Text(alert['message'] as String),
+                          subtitle: Text(
+                            '${t[1]}\n${alert['event']} / ${alert['zone']}',
+                          ),
+                        ),
+                      ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+}

@@ -35,3 +35,11 @@ The deterministic forecast test uses 80 synthetic points at five-second interval
 ## Phase 6 implementation checks
 
 SQLite tests cover station association, stale observation suppression, alert lifecycle, optimistic version conflicts, organization isolation and approval permissions. The Playwright scenario exercises the mapped zone, station-linked analysis, history, shared clips and human-approved drill alert publication/cancellation. These checks verify application behavior, not safety readiness. Automatic route recommendations, public notification delivery, independent incident ground truth, field camera calibration and on-site drills remain outstanding.
+
+## Phase 7 starter checks
+
+Guest API tests verify disabled-by-default operation, consent, coordinate validation, language selection, in/out-of-zone distance, event and organization isolation, draft exclusion, expiry, cancellation, minimal response fields and no-store response headers. The mobile prototype is limited to on-demand checks with manual coordinates. Device GPS, push delivery, Android device acceptance, and independent translation review are pending.
+
+### Episode comparison
+
+Run `python evaluate_fusion.py clips.jsonl --episodes` on independent, continuously sampled recordings. Each line must contain duration in seconds, onset in seconds (null for a confirmed negative clip) and ordered samples with at in seconds and observation as above. Include one incident per positive clip. Use a consistent pre-event window. The first detection in that window or later in the clip determines signed lead time. Negative lead means late detection. Unmatched positive clips count as misses. False alarms count rising edges on negative clips divided by total negative recording hours. Missing predictions do not reset an active alarm. Inspect unknown sample totals and recording coverage before comparing rates. Sparse sampling and long gaps can bias results.

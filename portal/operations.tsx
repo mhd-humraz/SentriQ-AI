@@ -412,7 +412,9 @@ export function Operations({ role }: { role: string }) {
                   </b>
                   <small>{a.status.toUpperCase()}</small>
                 </div>
-                <p>{a.messages.en}</p>
+                <p lang="en"><strong>English</strong> · {a.messages.en}</p>
+                <p lang="ml"><strong>മലയാളം</strong> · {a.messages.ml}</p>
+                <p lang="hi"><strong>हिन्दी</strong> · {a.messages.hi}</p>
                 {a.expires && (
                   <p>Expires {new Date(a.expires * 1000).toLocaleString()}</p>
                 )}
