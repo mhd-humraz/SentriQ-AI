@@ -69,3 +69,24 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 Firebase project `sentriq-ai` has Android app **SentriQ Citizen** registered with package `com.sentriq.sentriq_citizen`. Cloud Messaging API v1 was enabled in the console. Use [Project settings](https://console.firebase.google.com/project/sentriq-ai/settings/general) to obtain the matching Android JSON.
 
 The separate SentriQ USB ARM64 pilot uses manual coordinates with on-demand backend checks. It contains no Firebase client or GPS integration. After the Windows README setup and administrator creation, connect one authorized phone, install the USB APK and run `.\usb_pilot.ps1` in PowerShell. Open Command in the laptop browser and create a mapped zone for Festival in Default. Publish a test alert, enter the same test coordinates in the phone app and check. Cancel the alert and check again. Stop the server with Ctrl+C and disable USB debugging after testing. Use only test data on this loopback transport.
+
+## Download through the Firebase CLI
+
+Use this if the browser download fails. From the repo root on a trusted Windows development machine with Node, Flutter, Python and Android SDK installed, run:
+
+```powershell
+npm install -g firebase-tools
+firebase login
+python campus_build.py --config-only
+```
+
+Select the account with access to sentriq-ai. The helper uses the registered Android app ID, validates the downloaded JSON and writes it to the ignored app directory. It reuses an existing client file without overwriting it. Never substitute a service account file. Follow section 2 for private backend credentials and the USB pilot instructions for local transport.
+
+```powershell
+$env:DRILL_PUSH_TOPIC="festival_demo_2027"
+$env:SENTRIQ_API="http://127.0.0.1:8000"
+python firebase_check.py
+python campus_build.py
+```
+
+For remote access set SENTRIQ_API to your authorized HTTPS origin instead. The build helper runs analysis and widget tests, builds the native debug client and checks its ZIP integrity. Device installation and actual notification receipt are separate acceptance checks.

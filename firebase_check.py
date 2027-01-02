@@ -7,6 +7,7 @@ import re
 from urllib.parse import urlsplit
 
 PACKAGE = "com.sentriq.sentriq_citizen"
+APP_ID = "1:142058862027:android:8bc112818cdeba1c9e724e"
 CLIENT = Path(__file__).resolve().parent / "citizen_app/android/app/google-services.json"
 
 
@@ -18,7 +19,7 @@ def validate(client, topic, api, server=None):
         raise ValueError("Use the registered sentriq-ai Firebase project")
     if not project or not any(
         c.get("client_info", {}).get("android_client_info", {}).get("package_name") == PACKAGE
-        and c.get("client_info", {}).get("mobilesdk_app_id")
+        and c.get("client_info", {}).get("mobilesdk_app_id") == APP_ID
         and any(k.get("current_key") for k in c.get("api_key", []))
         for c in client.get("client", [])
     ):

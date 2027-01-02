@@ -1,12 +1,12 @@
 import unittest
-from firebase_check import validate, PACKAGE
+from firebase_check import validate, PACKAGE, APP_ID
 
 
 class SetupTests(unittest.TestCase):
     def setUp(self):
         self.client = dict(project_info=dict(project_id="sentriq-ai"), client=[dict(
             client_info=dict(android_client_info=dict(package_name=PACKAGE),
-                             mobilesdk_app_id="demo"), api_key=[dict(current_key="test")])])
+                             mobilesdk_app_id=APP_ID), api_key=[dict(current_key="test")])])
 
     def test_usb_and_https(self):
         for api in ("http://127.0.0.1:8000", "https://campus.example"):
@@ -25,3 +25,26 @@ class SetupTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "sentriq-ai"):
             validate(dict(self.client, project_info=dict(project_id="other")),
                      "demo_2027", "http://127.0.0.1:8000")
+
+    def test_download_and_reuse(self):
+        import campus_build
+        import json
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+
+        def download(*args, **kwargs):
+            self.assertIn(APP_ID, args)
+            Path(args[-1]).write_text(json.dumps(self.client))
+
+        with tempfile.TemporaryDirectory() as folder, patch.object(
+            campus_build, "CLIENT", Path(folder) / "google-services.json"
+        ), patch.object(campus_build, "run", side_effect=download) as cli:
+            campus_build.prepare(campus_build.USB, "demo_2027")
+            campus_build.prepare(campus_build.USB, "demo_2027")
+            cli.assert_called_once()
+
+    def test_reject_wrong_registration(self):
+        self.client["client"][0]["client_info"]["mobilesdk_app_id"] = "wrong"
+        with self.assertRaises(ValueError):
+            validate(self.client, "demo_2027", "https://campus.example")
