@@ -44,3 +44,22 @@ The file is `build/app/outputs/flutter-apk/app-debug.apk`. Use a test phone with
 Select the language, enable notifications and grant permission. Put the app in the background. In Command create a mapped zone in the configured event and approve a translated test alert. Provider acceptance confirms submission only. Verify the phone receives a generic update. Open the app and check a point inside the zone, then one outside. Cancel the alert and check again. Disable notifications, publish another test and verify no notification appears. Record phone model, Android version, build commit and results without collecting coordinates. If no update arrives, compare project IDs and topics, check notification permissions and inspect backend delivery status.
 
 Official setup references: [Android](https://firebase.google.com/docs/android/setup), [Admin SDK](https://firebase.google.com/docs/admin/setup), [FCM HTTP v1](https://firebase.google.com/docs/cloud-messaging/send/v1-api).
+
+## USB pilot with a Windows laptop and one Android phone
+
+Use this path in place of hosting for a supervised demonstration. Install Android SDK Platform Tools and enable USB debugging on your test phone. Only authorize your own computer. Keep the phone online for Firebase. Use test coordinates.
+
+1. Complete sections 1 and 2 above. Before starting Uvicorn, run `python firebase_check.py` from the repo root with the four backend environment variables set. It checks project pairing and package structure locally. It never sends the key. Start Uvicorn on the default loopback address and keep it running.
+2. In GitHub Actions use section 3 with SENTRIQ_API set to `http://127.0.0.1:8000`. This enables a debug-only loopback connection. Run the workflow and download and extract SentriQ-campus-debug. For local Flutter builds use `flutter build apk --debug --dart-define=SENTRIQ_API=http://127.0.0.1:8000 --dart-define=ALLOW_LOCAL_HTTP=true --dart-define=DRILL_PUSH_TOPIC=festival_demo_2027`.
+3. Open PowerShell in the extracted APK folder. Connect one phone by USB and approve the prompt. Run the following commands after the device appears as authorized.
+
+```powershell
+$adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+& $adb devices
+& $adb reverse tcp:8000 tcp:8000
+& $adb install -r .\app-debug.apk
+```
+
+4. Follow section 4 to test publication and cancellation. Keep the USB cable connected. The forwarded port can also be used by other apps on the test phone. When finished run `& $adb reverse --remove tcp:8000` and disable USB debugging. For untethered use, rebuild with a phone-reachable HTTPS origin.
+
+[Android port forwarding documentation](https://developer.android.com/develop/ui/views/layout/webapps/access-local-server)

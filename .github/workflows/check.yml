@@ -68,15 +68,12 @@ jobs:
           TOPIC: ${{ vars.DRILL_PUSH_TOPIC }}
         run: |
           set -eu
-          [[ "$API" == https://* && "$TOPIC" =~ ^[a-zA-Z0-9_-]{8,80}$ ]]
-          python - <<'PY'
-          import json, os, pathlib
-          config = json.loads(os.environ['CLIENT_CONFIG'])
-          assert 'private_key' not in config
-          assert any(c['client_info']['android_client_info']['package_name'] == 'com.sentriq.sentriq_citizen' for c in config['client'])
-          pathlib.Path('android/app/google-services.json').write_text(json.dumps(config))
-          PY
-          flutter build apk --debug --dart-define="SENTRIQ_API=$API" --dart-define="DRILL_PUSH_TOPIC=$TOPIC"
+          python ../firebase_check.py --ci
+          flags=()
+          if [[ "$API" == http://127.0.0.1:8000 ]]; then
+            flags+=(--dart-define=ALLOW_LOCAL_HTTP=true)
+          fi
+          flutter build apk --debug --dart-define="SENTRIQ_API=$API" --dart-define="DRILL_PUSH_TOPIC=$TOPIC" "${flags[@]}"
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         with:
