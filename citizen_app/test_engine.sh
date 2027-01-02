@@ -9,10 +9,12 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 "$dart_bin/dart" pub get --offline --enforce-lockfile
 "$dart_bin/dart" analyze
-for suite in test/*_test.dart; do
+for suite in test/*_test.dart preview_test/*_test.dart; do
+  preview=false
+  if [[ "$suite" == preview_test/* ]]; then preview=true; fi
   "$dart_bin/dartaotruntime" "$engine/frontend_server_aot.dart.snapshot" \
     --sdk-root "$FLUTTER_ROOT/bin/cache/artifacts/engine/common/flutter_patched_sdk/" \
-    --target=flutter --packages=.dart_tool/package_config.json \
+    --target=flutter -DOFFLINE_PREVIEW="$preview" --packages=.dart_tool/package_config.json \
     --output-dill="$tmp/test.dill" "$suite" >"$tmp/compiler.log" || {
       cat "$tmp/compiler.log"
       exit 1

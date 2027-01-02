@@ -1,5 +1,5 @@
 name: Console checks
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
@@ -53,4 +53,33 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - run: flutter analyze
       - run: flutter test
-      - run: flutter build apk --debug
+      - run: flutter test --dart-define=OFFLINE_PREVIEW=true preview_test/offline_test.dart
+      - run: flutter build apk --debug --dart-define=OFFLINE_PREVIEW=true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SentriQ-offline-preview
+          path: citizen_app/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+      - name: Build configured campus client
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        env:
+          CLIENT_CONFIG: ${{ secrets.FIREBASE_ANDROID_JSON }}
+          API: ${{ vars.SENTRIQ_API }}
+          TOPIC: ${{ vars.DRILL_PUSH_TOPIC }}
+        run: |
+          set -eu
+          [[ "$API" == https://* && "$TOPIC" =~ ^[a-zA-Z0-9_-]{8,80}$ ]]
+          python - <<'PY'
+          import json, os, pathlib
+          config = json.loads(os.environ['CLIENT_CONFIG'])
+          assert 'private_key' not in config
+          assert any(c['client_info']['android_client_info']['package_name'] == 'com.sentriq.sentriq_citizen' for c in config['client'])
+          pathlib.Path('android/app/google-services.json').write_text(json.dumps(config))
+          PY
+          flutter build apk --debug --dart-define="SENTRIQ_API=$API" --dart-define="DRILL_PUSH_TOPIC=$TOPIC"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        with:
+          name: SentriQ-campus-debug
+          path: citizen_app/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error

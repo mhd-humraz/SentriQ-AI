@@ -7,7 +7,32 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+const preview = bool.fromEnvironment('OFFLINE_PREVIEW');
 void main() => runApp(const CitizenApp());
+
+const demoLabels = {
+  'en': [
+    'Offline preview · Fictional campus',
+    'Show sample drill',
+    'Sample meeting point',
+    'Demo hall',
+    'Demo courtyard'
+  ],
+  'ml': [
+    'ഓഫ്‌ലൈൻ മാതൃക · സാങ്കൽപ്പിക ക്യാമ്പസ്',
+    'പരിശീലന മാതൃക കാണുക',
+    'മാതൃകാ സംഗമസ്ഥലം',
+    'മാതൃകാ ഹാൾ',
+    'മാതൃകാ മുറ്റം'
+  ],
+  'hi': [
+    'ऑफ़लाइन नमूना · काल्पनिक परिसर',
+    'अभ्यास देखें',
+    'नमूना मिलन स्थल',
+    'नमूना हॉल',
+    'नमूना प्रांगण'
+  ],
+};
 
 typedef DrillLoader = Future<List<Map<String, dynamic>>> Function(
   double latitude,
@@ -283,6 +308,25 @@ class _DrillScreenState extends State<DrillScreen> {
     }
   }
 
+  void showDemo() {
+    clear();
+    final until = DateTime.now().millisecondsSinceEpoch / 1000 + 30;
+    final words = demoLabels[language]!;
+    setState(() {
+      checked = true;
+      alerts = [
+        {
+          'message': words[2],
+          'event': 'Demo',
+          'zone': words[3],
+          'expires': until,
+          'route': {'until': until, 'steps': words.sublist(3)}
+        }
+      ];
+    });
+    timer = Timer(const Duration(seconds: 30), clear);
+  }
+
   Future<void> check() async {
     final a = double.tryParse(lat.text.trim()),
         b = double.tryParse(lon.text.trim());
@@ -380,11 +424,20 @@ class _DrillScreenState extends State<DrillScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(20),
                 children: [
-                  const Icon(
-                    Icons.shield_outlined,
-                    size: 52,
-                    color: Color(0xff42d3b3),
-                  ),
+                  const Center(
+                      child: CircleAvatar(
+                          radius: 36,
+                          backgroundColor: Color(0xff153b3c),
+                          child: Icon(Icons.shield_outlined,
+                              size: 40, color: Color(0xff42d3b3)))),
+                  if (preview) ...[
+                    const SizedBox(height: 16),
+                    Text(demoLabels[language]![0],
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                            color: Color(0xff42d3b3),
+                            fontWeight: FontWeight.bold)),
+                  ],
                   const SizedBox(height: 12),
                   Text(t[0],
                       textAlign: TextAlign.center,
@@ -429,102 +482,110 @@ class _DrillScreenState extends State<DrillScreen> {
                         ]),
                       ),
                   ],
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(18),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(t[2],
-                              style: Theme.of(context).textTheme.titleLarge),
-                          const SizedBox(height: 8),
-                          Text(t[3]),
-                          const SizedBox(height: 18),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: TextField(
-                                  controller: lat,
-                                  onChanged: (_) {
-                                    clear();
-                                    setState(() => consent = false);
-                                  },
-                                  keyboardType:
-                                      const TextInputType.numberWithOptions(
-                                    signed: true,
-                                    decimal: true,
-                                  ),
-                                  decoration: InputDecoration(labelText: t[4]),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: TextField(
-                                  controller: lon,
-                                  onChanged: (_) {
-                                    clear();
-                                    setState(() => consent = false);
-                                  },
-                                  keyboardType:
-                                      const TextInputType.numberWithOptions(
-                                    signed: true,
-                                    decimal: true,
-                                  ),
-                                  decoration: InputDecoration(labelText: t[5]),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          OutlinedButton.icon(
-                            icon: const Icon(Icons.my_location),
-                            onPressed: busy ? null : locate,
-                            label: Text(locationCopy[language]!.first),
-                          ),
-                          CheckboxListTile(
-                            contentPadding: EdgeInsets.zero,
-                            value: consent,
-                            title: Text(t[6]),
-                            onChanged: (v) {
-                              clear();
-                              setState(() => consent = v ?? false);
-                            },
-                          ),
-                          FilledButton.icon(
-                            onPressed: consent && !busy ? check : null,
-                            icon: busy
-                                ? const SizedBox(
-                                    width: 18,
-                                    height: 18,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
+                  if (preview)
+                    FilledButton.icon(
+                        onPressed: showDemo,
+                        icon: const Icon(Icons.play_arrow),
+                        label: Text(demoLabels[language]![1]))
+                  else
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(18),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(t[2],
+                                style: Theme.of(context).textTheme.titleLarge),
+                            const SizedBox(height: 8),
+                            Text(t[3]),
+                            const SizedBox(height: 18),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: TextField(
+                                    controller: lat,
+                                    onChanged: (_) {
+                                      clear();
+                                      setState(() => consent = false);
+                                    },
+                                    keyboardType:
+                                        const TextInputType.numberWithOptions(
+                                      signed: true,
+                                      decimal: true,
                                     ),
-                                  )
-                                : const Icon(Icons.location_searching),
-                            label: Text(t[7]),
-                          ),
-                          TextButton(
-                            onPressed: () {
-                              clear();
-                              lat.clear();
-                              lon.clear();
-                              setState(() => consent = false);
-                            },
-                            child: Text(t[12]),
-                          ),
-                          if (error != null)
-                            Text(
-                              error == 13
-                                  ? locationCopy[language]!.last
-                                  : t[error!],
-                              style: TextStyle(
-                                color: Theme.of(context).colorScheme.error,
-                              ),
+                                    decoration:
+                                        InputDecoration(labelText: t[4]),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: TextField(
+                                    controller: lon,
+                                    onChanged: (_) {
+                                      clear();
+                                      setState(() => consent = false);
+                                    },
+                                    keyboardType:
+                                        const TextInputType.numberWithOptions(
+                                      signed: true,
+                                      decimal: true,
+                                    ),
+                                    decoration:
+                                        InputDecoration(labelText: t[5]),
+                                  ),
+                                ),
+                              ],
                             ),
-                        ],
+                            const SizedBox(height: 12),
+                            OutlinedButton.icon(
+                              icon: const Icon(Icons.my_location),
+                              onPressed: busy ? null : locate,
+                              label: Text(locationCopy[language]!.first),
+                            ),
+                            CheckboxListTile(
+                              contentPadding: EdgeInsets.zero,
+                              value: consent,
+                              title: Text(t[6]),
+                              onChanged: (v) {
+                                clear();
+                                setState(() => consent = v ?? false);
+                              },
+                            ),
+                            FilledButton.icon(
+                              onPressed: consent && !busy ? check : null,
+                              icon: busy
+                                  ? const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Icon(Icons.location_searching),
+                              label: Text(t[7]),
+                            ),
+                            TextButton(
+                              onPressed: () {
+                                clear();
+                                lat.clear();
+                                lon.clear();
+                                setState(() => consent = false);
+                              },
+                              child: Text(t[12]),
+                            ),
+                            if (error != null)
+                              Text(
+                                error == 13
+                                    ? locationCopy[language]!.last
+                                    : t[error!],
+                                style: TextStyle(
+                                  color: Theme.of(context).colorScheme.error,
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
                 ],
               ),
             ),

@@ -136,3 +136,5 @@ See [SentriQ Citizen](citizen_app/README.md). The Flutter prototype checks a con
 ### Phase 7 drill updates and Phase 8 validation
 
 See [Android configuration](citizen_app/README.md) for optional Firebase event updates and reviewer-provided drill routes. Both are disabled without configuration. See [validation](VALIDATION.md) for runtime measurements and remaining device and field checks.
+
+See the [Firebase and Android setup guide](FIREBASE.md) for campus builds and device acceptance.
