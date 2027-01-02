@@ -22,3 +22,11 @@ citizen_app/android/.gradle/
 **/google-services.json
 **/firebase-admin*.json
 **/drill-routes.json
+
+# Local development, diagnostics and signing material
+.pytest_cache/
+.coverage
+firebase-debug*.log
+**/key.properties
+*.keystore
+*.jks
