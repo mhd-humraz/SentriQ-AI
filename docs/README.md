@@ -2,6 +2,8 @@
 
 [Project home](../README.md) · [Setup and operator manual](SETUP.md) · [Code walkthrough](CODE.md)
 
+[File-by-file guide and phone-free demo](FILES.md)
+
 ## Choose a starting point
 
 | Goal | Guide |
