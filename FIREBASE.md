@@ -90,3 +90,19 @@ python campus_build.py
 ```
 
 For remote access set SENTRIQ_API to your authorized HTTPS origin instead. The build helper runs analysis and widget tests, builds the native debug client and checks its ZIP integrity. Device installation and actual notification receipt are separate acceptance checks.
+
+### Windows USB drill with Firebase
+
+Complete the README backend setup first. Install Flutter with the Android SDK,
+Firebase CLI via npm, and connect one USB debugging phone. Set
+`DRILL_PUSH_CREDENTIALS` in PowerShell to the absolute path of the matching
+server service account JSON outside the checkout. Keep this key on the laptop.
+Run `.\firebase_usb.ps1` from the repository root. This uses the existing
+virtual environment and defaults to Default / Festival and festival_demo_2027.
+Set DRILL_PUSH_TOPIC before running to override it.
+
+The script signs in if the Android config is missing, checks project pairing,
+asks FCM to validate a message without delivery, runs Flutter checks, builds
+and installs the debug APK, then starts the loopback API over USB.
+Keep the terminal open. Enable notifications in the app and verify a test
+drill on the phone. Internet is still required for FCM. Ctrl+C stops the API.

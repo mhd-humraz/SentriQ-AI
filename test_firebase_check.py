@@ -48,3 +48,23 @@ class SetupTests(unittest.TestCase):
         self.client["client"][0]["client_info"]["mobilesdk_app_id"] = "wrong"
         with self.assertRaises(ValueError):
             validate(self.client, "demo_2027", "https://campus.example")
+
+    def test_sender_only_validates_and_always_releases_app(self):
+        import sys
+        from unittest.mock import MagicMock, patch
+        from firebase_check import verify_sender
+
+        sdk = MagicMock()
+        with patch.dict(sys.modules, {"firebase_admin": sdk}):
+            for failure in (None, RuntimeError("offline")):
+                sdk.reset_mock()
+                sdk.messaging.send.side_effect = failure
+                if failure:
+                    with self.assertRaises(RuntimeError):
+                        verify_sender("admin.json", "demo_2027")
+                else:
+                    verify_sender("admin.json", "demo_2027")
+                app = sdk.initialize_app.return_value
+                sdk.messaging.send.assert_called_once_with(
+                    sdk.messaging.Message.return_value, dry_run=True, app=app)
+                sdk.delete_app.assert_called_once_with(app)

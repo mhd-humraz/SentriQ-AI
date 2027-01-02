@@ -40,9 +40,26 @@ def validate(client, topic, api, server=None):
         raise ValueError("Server credentials must belong to the same Firebase project")
 
 
+def verify_sender(key, topic):
+    """Validate FCM authorization without delivering a notification."""
+    import firebase_admin
+    from firebase_admin import credentials, messaging
+
+    app = firebase_admin.initialize_app(
+        credentials.Certificate(str(key)), {"httpTimeout": 10}, name="sender-check"
+    )
+    try:
+        message = messaging.Message(topic=topic, data={"kind": "drill_refresh"})
+        messaging.send(message, dry_run=True, app=app)
+    finally:
+        firebase_admin.delete_app(app)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--ci", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--ci", action="store_true")
+    mode.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
     try:
         if args.ci:
@@ -59,4 +76,10 @@ if __name__ == "__main__":
                      json.loads(key.read_text(encoding="utf-8-sig")))
     except (KeyError, OSError, ValueError, TypeError, AttributeError) as exc:
         raise SystemExit(f"Configuration check failed: {exc}") from None
+    if args.dry_run:
+        try:
+            verify_sender(key, os.environ["DRILL_PUSH_TOPIC"])
+        except Exception:
+            raise SystemExit("FCM validation failed. Check Admin SDK, key, permissions and connectivity.") from None
+        print("FCM accepted the validation request. No notification was sent.")
     print("Configuration structure OK. Delivery still requires a phone test.")
